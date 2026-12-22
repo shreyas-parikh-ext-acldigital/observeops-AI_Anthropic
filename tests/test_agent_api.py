@@ -170,6 +170,7 @@ def test_api_auth_chat_and_permissions(tmp_path):
         h = c.get("/health/integrations", headers={"X-API-Key": "adm"}).json(); assert h[0]["ok"] is True
         assert any("datadog.alerts" in t for t in c.get("/tools", headers={"X-API-Key": "adm"}).json()["tools"])
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 
 
@@ -205,3 +206,5 @@ def test_integration_test_validates_temporary_settings_without_saving(tmp_path, 
         assert tested.json()["integration"] == "datadog"
         assert not (tmp_path / ".env").exists()
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))

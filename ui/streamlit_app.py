@@ -8,6 +8,7 @@ KEY = os.getenv("OBSERVEOPS_API_KEY", "")
 H = {"X-API-Key": KEY} if KEY else {}
 SEV_ORDER = ["critical", "error", "warning", "info"]
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 INTEGRATION_FIELDS = {
     "Datadog": ("datadog", [
@@ -41,6 +42,8 @@ INTEGRATION_FIELDS = {
                                   ("OBSERVEOPS_K8S_NAMESPACES", "Allowed namespaces (comma-separated)", "text")]),
 }
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
 
 def api(method: str, path: str, **kw):
@@ -166,6 +169,7 @@ with tabs[4]:
 
 with tabs[5]:
 <<<<<<< HEAD
+<<<<<<< HEAD
     if st.button("Check integrations"):
         res = safe(lambda: api("GET", "/health/integrations", timeout=120).json())
         if res: st.dataframe([{"integration": r["integration"], "status": "ok" if r["ok"] else ("not configured" if not r["configured"] else "FAILING"), "latency_ms": r.get("latency_ms", ""), "detail": r["detail"]} for r in res], hide_index=True)
@@ -233,6 +237,11 @@ with tabs[5]:
                 st.success(f"{service} settings saved and applied. Configured: {result['configured']}.")
                 st.caption("Changes are also saved in the backend .env file.")
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+    if st.button("Check integrations"):
+        res = safe(lambda: api("GET", "/health/integrations", timeout=120).json())
+        if res: st.dataframe([{"integration": r["integration"], "status": "ok" if r["ok"] else ("not configured" if not r["configured"] else "FAILING"), "latency_ms": r.get("latency_ms", ""), "detail": r["detail"]} for r in res], hide_index=True)
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
 with tabs[6]:
     if routing:

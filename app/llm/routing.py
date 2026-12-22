@@ -47,10 +47,14 @@ PROFILES = {
 @dataclass
 class ModelInfo:
 <<<<<<< HEAD
+<<<<<<< HEAD
     provider: str              # ollama | gemini | paid
 =======
     provider: str              # ollama | gemini | copilot | paid
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+    provider: str              # ollama | gemini | paid
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
     model: str
     billing: str               # local | free | paid
     capability: float          # 0-10 heuristic (see estimate_capability); override per model if you know better
@@ -85,10 +89,13 @@ def build_catalog(settings) -> list[ModelInfo]:
     for m in settings.ollama_model_list():
         c, ctx = estimate_capability("ollama", m); out.append(ModelInfo("ollama", m, "local", c, ctx))
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
     for m in settings.copilot_model_list():
         c, ctx = estimate_capability("copilot", m); out.append(ModelInfo("copilot", m, "paid", c, ctx, 0.002))
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
     for m in settings.paid_model_list():
         c, ctx = estimate_capability("paid", m); out.append(ModelInfo("paid", m, "paid", c, ctx, 0.002))
     return out

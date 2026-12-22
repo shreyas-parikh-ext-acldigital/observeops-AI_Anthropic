@@ -1,8 +1,11 @@
 import httpx, pytest
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import sys, types
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 from app.llm.router import LLMRouter, LLMUnavailable
 from app.llm.routing import Mode, Task
 from tests.helpers import mk_settings, transport
@@ -51,6 +54,7 @@ async def test_paid_mode_only_paid(tmp_path):
     with pytest.raises(LLMUnavailable): await r2.generate_task(Task.RCA, "s", "p")                            # nothing paid configured
 
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 =======
 async def test_copilot_sdk_provider_uses_explicit_token_and_disables_tools(tmp_path, monkeypatch):
@@ -141,6 +145,8 @@ async def test_copilot_model_is_paid_and_requires_paid_opt_in(tmp_path):
 
 
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 async def test_hybrid_is_task_aware_and_paid_needs_permission(tmp_path):
     r, t = router(tmp_path, **PAID, llm_mode="hybrid")
     light, notes = r._rank(Task.CLASSIFY); heavy, _ = r._rank(Task.RCA)

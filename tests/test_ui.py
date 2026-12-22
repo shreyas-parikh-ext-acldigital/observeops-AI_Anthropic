@@ -35,6 +35,7 @@ def test_ui_survives_unreachable_backend(monkeypatch):
     at = AppTest.from_file(UI, default_timeout=30).run()
     assert not at.exception and any("unreachable" in w.value.lower() for w in at.sidebar.warning)
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 
 
@@ -54,3 +55,5 @@ def test_integration_form_switches_services_and_shows_save_and_test(monkeypatch)
     assert {item.label for item in at.text_input} >= {"Profile name", "Default region", "Secret access key"}
     assert {item.label for item in at.form_submit_button} == {"Save integration", "Test connection"}
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))

@@ -121,10 +121,14 @@ async def test_jira_incremental_sync_with_permissions(tmp_path):
 
 async def test_confluence_get_page_and_sync(tmp_path):
 <<<<<<< HEAD
+<<<<<<< HEAD
     s = mk_settings(tmp_path, JIRA_BASE_URL="https://x.atlassian.net", JIRA_EMAIL="e", JIRA_API_TOKEN="t")
 =======
     s = mk_settings(tmp_path, CONFLUENCE_BASE_URL="https://x.atlassian.net/wiki", CONFLUENCE_EMAIL="e", CONFLUENCE_API_TOKEN="t")
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+    s = mk_settings(tmp_path, JIRA_BASE_URL="https://x.atlassian.net", JIRA_EMAIL="e", JIRA_API_TOKEN="t")
+>>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
     t = transport({"/wiki/rest/api/search": {"results": [{"content": {"id": "42"}, "title": "API Gateway 5xx runbook", "url": "/spaces/OPS/pages/42/rb", "excerpt": "x", "lastModified": "2026-12-01T00:00:00Z"}]},
                    "/wiki/rest/api/content/42": {"title": "API Gateway 5xx runbook", "body": {"storage": {"value": "<h1>Steps</h1><p>Check the <b>Lambda</b> authorizer &amp; restart.</p>"}}, "version": {"number": 3}, "space": {"key": "OPS"}, "_links": {"webui": "/spaces/OPS/pages/42/rb"}}})
     reg = Registry(s, {"confluence": Confluence(s, t)}); rag = HybridRAG(DocStore(tmp_path / "d.db"))
