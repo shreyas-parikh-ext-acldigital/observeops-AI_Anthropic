@@ -34,3 +34,23 @@ def test_ui_survives_unreachable_backend(monkeypatch):
     monkeypatch.setattr(httpx, "request", boom)
     at = AppTest.from_file(UI, default_timeout=30).run()
     assert not at.exception and any("unreachable" in w.value.lower() for w in at.sidebar.warning)
+<<<<<<< HEAD
+=======
+
+
+def test_integration_form_switches_services_and_shows_save_and_test(monkeypatch):
+    def boom(*a, **k): raise httpx.ConnectError("refused")
+    monkeypatch.setattr(httpx, "request", boom)
+    at = AppTest.from_file(UI, default_timeout=30).run()
+    assert not at.exception
+    assert at.selectbox(key="integration_service").options == [
+        "Datadog", "Jira", "Confluence", "Grafana", "Twilio", "AWS", "Azure", "MongoDB", "Kubernetes"
+    ]
+
+    at.selectbox(key="integration_service").select("AWS").run()
+
+    assert not at.exception
+    assert at.selectbox(key="integration_aws_aws_auth_method").value == "profile"
+    assert {item.label for item in at.text_input} >= {"Profile name", "Default region", "Secret access key"}
+    assert {item.label for item in at.form_submit_button} == {"Save integration", "Test connection"}
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))

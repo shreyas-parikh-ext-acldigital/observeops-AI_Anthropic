@@ -22,10 +22,26 @@ class AWS(Integration):
     def _session(self):
         import boto3
         x, kw = self.s, {}
+<<<<<<< HEAD
         if x.aws_profile: kw["profile_name"] = x.aws_profile
         elif x.aws_access_key_id and x.aws_secret_access_key:
             kw.update(aws_access_key_id=x.aws_access_key_id, aws_secret_access_key=x.aws_secret_access_key.get_secret_value(),
                       aws_session_token=x.aws_session_token.get_secret_value() if x.aws_session_token else None)
+=======
+        if x.aws_auth_method == "profile":
+            if not x.aws_profile: raise IntegrationError("AWS_AUTH_METHOD=profile requires AWS_PROFILE")
+            kw["profile_name"] = x.aws_profile
+        elif x.aws_auth_method == "keys":
+            if not x.aws_access_key_id or not x.aws_secret_access_key:
+                raise IntegrationError("AWS_AUTH_METHOD=keys requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY")
+            kw.update(aws_access_key_id=x.aws_access_key_id, aws_secret_access_key=x.aws_secret_access_key.get_secret_value(),
+                      aws_session_token=x.aws_session_token.get_secret_value() if x.aws_session_token else None)
+        elif x.aws_auth_method == "auto":
+            if x.aws_profile: kw["profile_name"] = x.aws_profile
+            elif x.aws_access_key_id and x.aws_secret_access_key:
+                kw.update(aws_access_key_id=x.aws_access_key_id, aws_secret_access_key=x.aws_secret_access_key.get_secret_value(),
+                          aws_session_token=x.aws_session_token.get_secret_value() if x.aws_session_token else None)
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
         base = boto3.Session(region_name=x.aws_region, **kw)
         if not x.aws_role_arn: return base
         if self._role_creds is None or self._role_exp - time.time() < 300:     # assume (or refresh) the read-only role

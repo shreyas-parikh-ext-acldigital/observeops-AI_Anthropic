@@ -1,14 +1,28 @@
 from __future__ import annotations
+<<<<<<< HEAD
 import asyncio, uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
+=======
+import asyncio, json, uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field, SecretStr
+from dotenv import set_key
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
 from app.agent import Agent
 from app.cache import TTLCache
 from app.config import Settings, get_settings
+<<<<<<< HEAD
 from app.integrations.registry import Registry
+=======
+from app.integrations.registry import ALL, Registry
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 from app.investigations import InvestigationStore
 from app.metrics import Metrics
 from app.llm.router import LLMRouter
@@ -50,6 +64,78 @@ class SyncRequest(BaseModel):
     limit: int = Field(50, ge=1, le=200)
 
 
+<<<<<<< HEAD
+=======
+class IntegrationConfigRequest(BaseModel):
+    values: dict[str, str] = Field(default_factory=dict)
+
+
+INTEGRATION_CONFIG_FIELDS = {
+    "datadog": {"DD_API_KEY": "dd_api_key", "DD_APP_KEY": "dd_app_key", "DD_SITE": "dd_site"},
+    "jira": {"JIRA_BASE_URL": "jira_base_url", "JIRA_EMAIL": "jira_email", "JIRA_API_TOKEN": "jira_api_token"},
+    "confluence": {"CONFLUENCE_BASE_URL": "confluence_base_url", "CONFLUENCE_EMAIL": "confluence_email",
+                   "CONFLUENCE_API_TOKEN": "confluence_api_token"},
+    "grafana": {"GRAFANA_URL": "grafana_url", "GRAFANA_TOKEN": "grafana_token"},
+    "twilio": {"TWILIO_ACCOUNT_SID": "twilio_account_sid", "TWILIO_AUTH_TOKEN": "twilio_auth_token"},
+    "aws": {"AWS_AUTH_METHOD": "aws_auth_method", "AWS_PROFILE": "aws_profile",
+            "AWS_DEFAULT_REGION": "aws_region", "AWS_ACCESS_KEY_ID": "aws_access_key_id",
+            "AWS_SECRET_ACCESS_KEY": "aws_secret_access_key", "AWS_SESSION_TOKEN": "aws_session_token",
+            "AWS_ROLE_ARN": "aws_role_arn", "AWS_EXTERNAL_ID": "aws_external_id"},
+    "azure": {"AZURE_TENANT_ID": "azure_tenant_id", "AZURE_CLIENT_ID": "azure_client_id",
+              "AZURE_CLIENT_SECRET": "azure_client_secret", "AZURE_SUBSCRIPTION_ID": "azure_subscription_id",
+              "AZURE_LOG_ANALYTICS_WORKSPACE_ID": "azure_log_workspace_id"},
+    "mongodb": {"MONGO_URI": "mongo_uri", "MONGO_ALLOWED": "mongo_allowed"},
+    "kubernetes": {"OBSERVEOPS_K8S_ENABLED": "k8s_enabled", "OBSERVEOPS_K8S_NAMESPACES": "k8s_namespaces"},
+}
+INTEGRATION_SECRET_FIELDS = {
+    "dd_api_key", "dd_app_key", "jira_api_token", "confluence_api_token", "grafana_token",
+    "twilio_auth_token", "aws_secret_access_key", "aws_session_token",
+    "azure_client_secret", "mongo_uri",
+}
+
+
+def _integration_settings(settings: Settings, name: str, values: dict[str, str]) -> tuple[Settings, dict[str, str]]:
+    fields = INTEGRATION_CONFIG_FIELDS.get(name)
+    if fields is None:
+        raise HTTPException(404, "Unknown integration")
+    unknown = set(values) - fields.keys()
+    if unknown:
+        raise HTTPException(422, f"Unsupported setting(s) for {name}: {', '.join(sorted(unknown))}")
+    updates, saved = {}, {}
+    for env_name, value in values.items():
+        if value == "":
+            continue
+        key = fields[env_name]
+        if key in INTEGRATION_SECRET_FIELDS:
+            updates[key] = SecretStr(value)
+        elif key == "k8s_enabled":
+            normalized = value.strip().lower()
+            if normalized not in ("true", "false"):
+                raise HTTPException(422, "K8S_ENABLED must be true or false")
+            updates[key] = normalized == "true"
+            value = normalized
+        elif key == "aws_auth_method":
+            value = value.strip().lower()
+            if value not in ("auto", "profile", "keys", "default"):
+                raise HTTPException(422, "AWS_AUTH_METHOD must be auto, profile, keys, or default")
+            updates[key] = value
+        elif key == "mongo_allowed":
+            try:
+                parsed = json.loads(value)
+            except json.JSONDecodeError as e:
+                raise HTTPException(422, "MONGO_ALLOWED must be a JSON object mapping database names to collection lists") from e
+            if not isinstance(parsed, dict) or any(not isinstance(db, str) or not isinstance(cols, list) or
+                                                   any(not isinstance(col, str) for col in cols) for db, cols in parsed.items()):
+                raise HTTPException(422, "MONGO_ALLOWED must be a JSON object mapping database names to collection lists")
+            updates[key] = value
+        else:
+            value = value.strip()
+            updates[key] = value
+        saved[env_name] = value
+    return settings.model_copy(update=updates), saved
+
+
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 def build_rag(settings: Settings) -> HybridRAG | None:
     if not settings.rag_enabled: return None
     from pathlib import Path
@@ -92,6 +178,45 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         res = await request.app.state.registry.validate_all()
         return [r for r in res if p.allows(r["integration"])]
 
+<<<<<<< HEAD
+=======
+    @app.post("/integrations/{name}/test")
+    async def test_integration(name: str, body: IntegrationConfigRequest, request: Request,
+                               p: Principal = Depends(current_principal)):
+        if not p.admin: raise HTTPException(403, "Admin permission required to test integration settings")
+        test_settings, _ = _integration_settings(request.app.state.settings, name, body.values)
+        integration_type = next((cls for cls in ALL if cls.name == name), None)
+        if integration_type is None: raise HTTPException(404, "Unknown integration")
+        integration = integration_type(test_settings)
+        try:
+            return await integration.validate()
+        finally:
+            await integration.aclose()
+
+    @app.post("/integrations/{name}/save")
+    async def save_integration(name: str, body: IntegrationConfigRequest, request: Request,
+                               p: Principal = Depends(current_principal)):
+        if not p.admin: raise HTTPException(403, "Admin permission required to save integration settings")
+        new_settings, saved = _integration_settings(request.app.state.settings, name, body.values)
+        if not saved: raise HTTPException(422, "Enter at least one setting to save")
+        integration_type = next((cls for cls in ALL if cls.name == name), None)
+        if integration_type is None: raise HTTPException(404, "Unknown integration")
+        old = request.app.state.registry.integrations.get(name)
+        if old is None: raise HTTPException(404, "Integration is unavailable")
+        env_path = Path(".env").resolve()
+        for key, value in saved.items():
+            set_key(env_path, key, value, quote_mode="always", encoding="utf-8")
+        new = integration_type(new_settings)
+        request.app.state.registry.integrations[name] = new
+        request.app.state.registry.s = new_settings
+        request.app.state.settings = new_settings
+        request.app.state.agent.s = new_settings
+        request.app.state.agent.planner.s = new_settings
+        request.app.state.audit.write(event="integration_config_saved", user=p.user, integration=name, fields=sorted(saved))
+        await old.aclose()
+        return {"integration": name, "configured": new.configured(), "saved_fields": sorted(saved)}
+
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
     @app.get("/health/llm")
     async def health_llm(request: Request, refresh: bool = False, p: Principal = Depends(current_principal)):
         if refresh: await request.app.state.llm.verify()

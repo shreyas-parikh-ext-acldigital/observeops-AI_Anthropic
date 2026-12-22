@@ -2,6 +2,10 @@ from __future__ import annotations
 import asyncio, hashlib, json, re, time
 from collections import deque
 from dataclasses import dataclass, field
+<<<<<<< HEAD
+=======
+from pathlib import Path
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 import httpx
 from app.llm.routing import Mode, ModelInfo, ModelStats, PROFILES, Task, build_catalog, rank
 from app.security import mask, redact_for_cloud
@@ -83,14 +87,22 @@ def _retry_after(r: httpx.Response) -> float | None:
 
 class LLMRouter:
     """Mode-aware, task-aware, health-aware routing with a classified fallback engine.
+<<<<<<< HEAD
     Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
+=======
+    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), copilot, paid (any OpenAI-compatible API)."""
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
     def __init__(self, settings, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep, clock=time.monotonic):
         self.s, self._sleep, self._now = settings, sleep, clock
         self.mode = Mode.parse(settings.llm_mode)
         self.catalog: list[ModelInfo] = build_catalog(settings)
         self.stats: dict[tuple, ModelStats] = {m.key: ModelStats() for m in self.catalog}
+<<<<<<< HEAD
         self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
+=======
+        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "copilot", "paid")}
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
         self.state: dict[tuple[str, str], ModelState] = {}
         for m in self.catalog:
             ok = self._configured(m.provider)
@@ -101,6 +113,7 @@ class LLMRouter:
         self.o = httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, transport=transport)
         self.p = httpx.AsyncClient(base_url=(settings.paid_base_url or "http://paid.invalid").rstrip("/"), timeout=settings.llm_timeout, transport=transport,
                                    headers={"Authorization": f"Bearer {settings.paid_api_key.get_secret_value()}"} if settings.paid_api_key else {})
+<<<<<<< HEAD
         self.last_verify: dict = {}
 
     async def aclose(self): await asyncio.gather(self.g.aclose(), self.o.aclose(), self.p.aclose())
@@ -110,12 +123,33 @@ class LLMRouter:
 
     def _fp(self, provider: str) -> str:
         secret = {"gemini": self.s.gemini_api_key, "paid": self.s.paid_api_key}.get(provider)
+=======
+        self._copilot_runtime = None
+        self._copilot_lock = asyncio.Lock()
+        self.last_verify: dict = {}
+
+    async def aclose(self):
+        await asyncio.gather(self.g.aclose(), self.o.aclose(), self.p.aclose())
+        if self._copilot_runtime is not None: await self._copilot_runtime.stop()
+
+    def _configured(self, provider: str) -> bool:
+        return {"gemini": bool(self.s.gemini_api_key), "ollama": True, "copilot": bool(self.s.copilot_github_token),
+                "paid": bool(self.s.paid_api_key and self.s.paid_base_url)}[provider]
+
+    def _fp(self, provider: str) -> str:
+        secret = {"gemini": self.s.gemini_api_key, "copilot": self.s.copilot_github_token, "paid": self.s.paid_api_key}.get(provider)
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
         return hashlib.sha256((secret.get_secret_value() if secret else "").encode()).hexdigest()[:12]
 
     # ------------------------------------------------------------------ verification / health
     async def verify(self) -> dict:
         rep = {"mode": self.mode.value, "gemini": {"configured": bool(self.s.gemini_api_key), "tier": self.s.gemini_tier, "models": {}},
+<<<<<<< HEAD
                "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
+=======
+               "ollama": {"reachable": False, "models": {}}, "copilot": {"configured": self._configured("copilot"), "models": {}},
+               "paid": {"configured": self._configured("paid"), "models": {}}}
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
         if self.s.gemini_api_key:
             try:
                 names, tok = set(), None
@@ -146,6 +180,28 @@ class LLMRouter:
             for m in self.s.ollama_model_list(): self.state[("ollama", m)].available = False; self.state[("ollama", m)].reason = "Ollama unreachable"
         for m in self.s.paid_model_list():
             rep["paid"]["models"][m] = {"available": self._configured("paid"), "reason": "" if self._configured("paid") else "PAID_LLM_BASE_URL/PAID_LLM_API_KEY not set"}
+<<<<<<< HEAD
+=======
+        if self._configured("copilot"):
+            try:
+                available = {m.id for m in await (await self._get_copilot_runtime()).list_models()}
+                for m in self.s.copilot_model_list():
+                    st = self.state[("copilot", m)]; st.available = m in available
+                    st.reason = "" if st.available else "not listed for this Copilot account or subscription"
+                    rep["copilot"]["models"][m] = {"available": st.available, "reason": st.reason}
+            except Exception as e:
+                rep["copilot"]["error"] = mask(e)
+                reason = "Copilot model verification failed"
+                if "personal access tokens are not supported" in str(e).lower():
+                    reason = "Personal Access Tokens are not accepted; configure a GitHub OAuth access token"
+                for m in self.s.copilot_model_list():
+                    self.state[("copilot", m)].available = None
+                    self.state[("copilot", m)].reason = reason
+                    rep["copilot"]["models"][m] = {"available": None, "reason": reason}
+        else:
+            for m in self.s.copilot_model_list():
+                rep["copilot"]["models"][m] = {"available": False, "reason": "COPILOT_GITHUB_TOKEN not set"}
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
         self.last_verify = rep
         return rep
 
@@ -230,7 +286,11 @@ class LLMRouter:
         name = f"{m.provider}:{m.model}"
         for n in range(self.s.llm_retries + 1):
             try:
+<<<<<<< HEAD
                 text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
+=======
+                text = await {"gemini": self._gemini, "ollama": self._ollama, "copilot": self._copilot, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
                 ms = (time.perf_counter() - t0) * 1000
                 st.fails = ps.fails = 0; stats.record(True, ms)
                 self._event(route, name, "ok", f"{ms:.0f} ms")
@@ -275,6 +335,56 @@ class LLMRouter:
         if (provider, model) in self.stats and not ok: self.stats[(provider, model)].quality_fail += 1
 
     # ------------------------------------------------------------------ providers
+<<<<<<< HEAD
+=======
+    async def _get_copilot_runtime(self):
+        if self._copilot_runtime is not None: return self._copilot_runtime
+        async with self._copilot_lock:
+            if self._copilot_runtime is None:
+                try:
+                    from copilot import CopilotClient, InProcessRuntimeConnection
+                except ImportError as e:
+                    raise RuntimeError("Install microsoft-copilot-sdk to use the GitHub Copilot provider") from e
+                runtime = InProcessRuntimeConnection(base_directory=str((Path(self.s.data_dir) / "copilot").resolve()))
+                client = CopilotClient(mode="empty", runtime=runtime,
+                                       github={"token": self.s.copilot_github_token.get_secret_value(),
+                                               "use_logged_in_user": False})
+                await client.start()
+                self._copilot_runtime = client
+        return self._copilot_runtime
+
+    async def _copilot(self, m, system, prompt, json_mode, temperature, est) -> str:
+        session = None
+        try:
+            client = await self._get_copilot_runtime()
+            from copilot.session_events import AssistantMessageData
+
+            session = await client.create_session(model=m.model, system_message={"mode": "append", "content": system},
+                                                  tools={"available_tools": []})
+            response = await session.send_and_wait(prompt, timeout=self.s.llm_timeout,
+                                                   response_schema={"type": "object"} if json_mode else None)
+            if response is None or not isinstance(response.data, AssistantMessageData):
+                raise RuntimeError("GitHub Copilot returned no assistant message")
+            text = response.data.content
+            if not text.strip(): raise RuntimeError("GitHub Copilot returned an empty response")
+            return text
+        except Exception as e:
+            message = str(e).lower()
+            if any(x in message for x in ("unauthorized", "not authenticated", "invalid token", "authentication failed", "http 401", "status 401")):
+                raise AuthError("GitHub Copilot authentication failed; check COPILOT_GITHUB_TOKEN and Copilot access") from e
+            if "quota" in message or "premium request" in message:
+                raise QuotaError("GitHub Copilot quota exhausted") from e
+            if "429" in message or "rate limit" in message:
+                raise RateLimit("GitHub Copilot rate limited") from e
+            if "context" in message and any(x in message for x in ("limit", "exceed", "too long")):
+                raise ContextExceeded("GitHub Copilot context limit exceeded") from e
+            if any(x in message for x in ("model unavailable", "model not found", "model not supported", "http 404", "status 404")):
+                raise ModelUnavailable("GitHub Copilot model is unavailable for this account") from e
+            raise
+        finally:
+            if session is not None: await session.disconnect()
+
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
     @staticmethod
     def _classify(r: httpx.Response):
         if r.status_code < 400: return

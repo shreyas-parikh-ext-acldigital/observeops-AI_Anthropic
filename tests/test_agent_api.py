@@ -169,3 +169,39 @@ def test_api_auth_chat_and_permissions(tmp_path):
         assert c.post("/ingest", json={"kind": "rca", "title": "abc", "body": "x" * 20}, headers={"X-API-Key": "adm"}).status_code == 503   # rag disabled in this fixture
         h = c.get("/health/integrations", headers={"X-API-Key": "adm"}).json(); assert h[0]["ok"] is True
         assert any("datadog.alerts" in t for t in c.get("/tools", headers={"X-API-Key": "adm"}).json()["tools"])
+<<<<<<< HEAD
+=======
+
+
+def test_integration_config_requires_admin_and_saves_without_exposing_secrets(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with client(tmp_path) as c:
+        saved = c.post("/integrations/datadog/save", json={"values": {"DD_API_KEY": "api-secret", "DD_APP_KEY": "app-secret"}},
+                       headers={"X-API-Key": "adm"})
+        assert saved.status_code == 200
+        assert saved.json() == {"integration": "datadog", "configured": True, "saved_fields": ["DD_API_KEY", "DD_APP_KEY"]}
+        from dotenv import dotenv_values
+        saved_env = dotenv_values(tmp_path / ".env")
+        assert saved_env["DD_API_KEY"] == "api-secret" and saved_env["DD_APP_KEY"] == "app-secret"
+        assert "api-secret" not in saved.text and "app-secret" not in saved.text
+        assert c.post("/integrations/datadog/save", json={"values": {"DD_API_KEY": "ignored"}},
+                      headers={"X-API-Key": "view"}).status_code == 403
+        assert c.post("/integrations/datadog/test", json={"values": {"AWS_PROFILE": "wrong"}},
+                      headers={"X-API-Key": "adm"}).status_code == 422
+
+
+def test_integration_test_validates_temporary_settings_without_saving(tmp_path, monkeypatch):
+    from app.integrations.datadog import Datadog
+
+    async def ping(_):
+        return "test connection ok"
+
+    monkeypatch.setattr(Datadog, "_ping", ping)
+    monkeypatch.chdir(tmp_path)
+    with client(tmp_path) as c:
+        tested = c.post("/integrations/datadog/test", json={"values": {"DD_API_KEY": "temporary", "DD_APP_KEY": "temporary"}},
+                        headers={"X-API-Key": "adm"})
+        assert tested.status_code == 200
+        assert tested.json()["integration"] == "datadog"
+        assert not (tmp_path / ".env").exists()
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))

@@ -29,6 +29,36 @@ def test_aws_passes_dotenv_credentials_to_boto3_without_os_environ(tmp_path, mon
     assert creds.access_key == "AKIAFROMDOTENV12345" and creds.secret_key == "abc123secret"
 
 
+<<<<<<< HEAD
+=======
+def test_aws_profile_auth_uses_named_profile_not_static_keys(tmp_path, monkeypatch):
+    import boto3
+
+    calls = []
+    monkeypatch.setattr(boto3, "Session", lambda **kw: calls.append(kw) or object())
+    settings = mk_settings(tmp_path, AWS_AUTH_METHOD="profile", AWS_PROFILE="shreyas", AWS_DEFAULT_REGION="us-east-1",
+                           AWS_ACCESS_KEY_ID="ignored-key", AWS_SECRET_ACCESS_KEY="ignored-secret")
+
+    AWS(settings)._session()
+
+    assert calls == [{"region_name": "us-east-1", "profile_name": "shreyas"}]
+
+
+def test_aws_profile_auth_requires_profile_name(tmp_path):
+    aws = AWS(mk_settings(tmp_path, AWS_AUTH_METHOD="profile", AWS_REGION="us-east-1"))
+    with pytest.raises(IntegrationError, match="requires AWS_PROFILE"):
+        aws._session()
+
+
+def test_empty_aws_role_arn_with_comment_does_not_enable_assume_role(tmp_path):
+    f = tmp_path / ".env"
+    f.write_text("AWS_AUTH_METHOD=profile\nAWS_PROFILE=shreyas\nAWS_DEFAULT_REGION=us-east-1\n"
+                 "# Optional: assume this read-only role.\nAWS_ROLE_ARN=\n")
+    settings = Settings(_env_file=str(f))
+    assert settings.aws_auth_method == "profile" and not settings.aws_role_arn
+
+
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 def az(tmp_path, routes, **kw):
     t = transport({**TOKEN, **routes}); return Azure(mk_settings(tmp_path, **{**AZ, **kw}), t), t
 

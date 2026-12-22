@@ -7,6 +7,40 @@ API = os.getenv("OBSERVEOPS_API_URL", "http://localhost:8000").rstrip("/")
 KEY = os.getenv("OBSERVEOPS_API_KEY", "")
 H = {"X-API-Key": KEY} if KEY else {}
 SEV_ORDER = ["critical", "error", "warning", "info"]
+<<<<<<< HEAD
+=======
+INTEGRATION_FIELDS = {
+    "Datadog": ("datadog", [
+        ("DD_API_KEY", "API key", "secret"), ("DD_APP_KEY", "Application key", "secret"),
+        ("DD_SITE", "Site", "text"),
+    ]),
+    "Jira": ("jira", [
+        ("JIRA_BASE_URL", "Base URL", "text"), ("JIRA_EMAIL", "Email", "text"),
+        ("JIRA_API_TOKEN", "API token", "secret"),
+    ]),
+    "Confluence": ("confluence", [
+        ("CONFLUENCE_BASE_URL", "Base URL", "text"), ("CONFLUENCE_EMAIL", "Email", "text"),
+        ("CONFLUENCE_API_TOKEN", "API token", "secret"),
+    ]),
+    "Grafana": ("grafana", [("GRAFANA_URL", "Base URL", "text"), ("GRAFANA_TOKEN", "API token", "secret")]),
+    "Twilio": ("twilio", [("TWILIO_ACCOUNT_SID", "Account SID", "text"), ("TWILIO_AUTH_TOKEN", "Auth token", "secret")]),
+    "AWS": ("aws", [
+        ("AWS_AUTH_METHOD", "Authentication method", "aws_auth"),
+        ("AWS_PROFILE", "Profile name", "text"), ("AWS_DEFAULT_REGION", "Default region", "text"),
+        ("AWS_ACCESS_KEY_ID", "Access key ID", "text"), ("AWS_SECRET_ACCESS_KEY", "Secret access key", "secret"),
+        ("AWS_SESSION_TOKEN", "Session token", "secret"), ("AWS_ROLE_ARN", "Role ARN (optional)", "text"),
+        ("AWS_EXTERNAL_ID", "External ID (optional)", "secret"),
+    ]),
+    "Azure": ("azure", [
+        ("AZURE_TENANT_ID", "Tenant ID", "text"), ("AZURE_CLIENT_ID", "Client ID", "text"),
+        ("AZURE_CLIENT_SECRET", "Client secret", "secret"), ("AZURE_SUBSCRIPTION_ID", "Subscription ID", "text"),
+        ("AZURE_LOG_ANALYTICS_WORKSPACE_ID", "Log Analytics workspace ID (optional)", "text"),
+    ]),
+    "MongoDB": ("mongodb", [("MONGO_URI", "Connection URI", "secret"), ("MONGO_ALLOWED", "Allowed collections (JSON)", "json")]),
+    "Kubernetes": ("kubernetes", [("OBSERVEOPS_K8S_ENABLED", "Enable cluster access", "k8s_enabled"),
+                                  ("OBSERVEOPS_K8S_NAMESPACES", "Allowed namespaces (comma-separated)", "text")]),
+}
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
 
 def api(method: str, path: str, **kw):
@@ -131,9 +165,74 @@ with tabs[4]:
             st.dataframe([{"type": h["kind"], "title": h["title"], "score": h["score"], "matched via": "+".join(h["via"]), "snippet": h["snippet"], "link": h["url"]} for h in res], hide_index=True, column_config={"link": st.column_config.LinkColumn("link")}) if res else st.info("Nothing found you are permitted to see.")
 
 with tabs[5]:
+<<<<<<< HEAD
     if st.button("Check integrations"):
         res = safe(lambda: api("GET", "/health/integrations", timeout=120).json())
         if res: st.dataframe([{"integration": r["integration"], "status": "ok" if r["ok"] else ("not configured" if not r["configured"] else "FAILING"), "latency_ms": r.get("latency_ms", ""), "detail": r["detail"]} for r in res], hide_index=True)
+=======
+    if st.button("Check integrations", key="check_integrations"):
+        res = safe(lambda: api("GET", "/health/integrations", timeout=120).json())
+        if res: st.session_state.integration_health = res
+    health = st.session_state.get("integration_health")
+    if health:
+        columns = st.columns([1.15, 1.15, 0.9, 3.5], vertical_alignment="center")
+        for col, label in zip(columns, ("integration", "status", "latency_ms", "detail")):
+            col.markdown(f"**{label}**")
+        for row in health:
+            integration, status, latency, detail = st.columns([1.15, 1.15, 0.9, 3.5], vertical_alignment="center")
+            integration.write(row["integration"])
+            if row["ok"]:
+                status.badge("OK", icon=":material/check_circle:", color="green")
+            elif not row["configured"]:
+                status.badge("Not configured", icon=":material/pending:", color="gray")
+            else:
+                status.badge("Failing", icon=":material/error:", color="red")
+            latency.write(f"{row.get('latency_ms', '')}" if row.get("latency_ms") is not None else "")
+            detail.caption(row["detail"])
+
+    st.subheader("Add integration")
+    service = st.selectbox("Service", list(INTEGRATION_FIELDS), key="integration_service")
+    integration_name, fields = INTEGRATION_FIELDS[service]
+    with st.form("integration_config", border=True):
+        values = {}
+        for env_name, label, kind in fields:
+            key = f"integration_{integration_name}_{env_name.lower()}"
+            if kind == "secret":
+                values[env_name] = st.text_input(label, type="password", placeholder="Set or replace; leave blank to keep saved value", key=key)
+            elif kind == "aws_auth":
+                values[env_name] = st.selectbox(label, ["auto", "profile", "keys", "default"],
+                                                index=1, key=key) if integration_name == "aws" else ""
+            elif kind == "k8s_enabled":
+                values[env_name] = str(st.checkbox(label, value=True, key=key)).lower()
+            elif kind == "json":
+                values[env_name] = st.text_area(label, placeholder='{"database": ["collection"]}', key=key)
+            else:
+                placeholder = {
+                    "DD_SITE": "datadoghq.com",
+                    "AWS_PROFILE": "shreyas",
+                    "AWS_DEFAULT_REGION": "us-east-1",
+                }.get(env_name, "")
+                values[env_name] = st.text_input(label, placeholder=placeholder, key=key)
+        st.caption("Credentials are never displayed again. Leave secret fields blank to keep their saved values.")
+        save_clicked = st.form_submit_button("Save integration", icon=":material/save:", type="primary")
+        test_clicked = st.form_submit_button("Test connection", icon=":material/lan:")
+    if save_clicked or test_clicked:
+        action = "save" if save_clicked else "test"
+        result = safe(lambda: api("POST", f"/integrations/{integration_name}/{action}",
+                                  json={"values": values}, timeout=120).json())
+        if result:
+            if test_clicked:
+                if result.get("ok"):
+                    st.success(f"{service} connection successful: {result['detail']}")
+                elif not result.get("configured"):
+                    st.warning("This integration is not configured yet. Enter the required settings and try again.")
+                else:
+                    st.error(f"{service} connection failed: {result['detail']}")
+                st.session_state.integration_last_test = result
+            else:
+                st.success(f"{service} settings saved and applied. Configured: {result['configured']}.")
+                st.caption("Changes are also saved in the backend .env file.")
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
 with tabs[6]:
     if routing:

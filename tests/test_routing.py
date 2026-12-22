@@ -1,4 +1,8 @@
 import httpx, pytest
+<<<<<<< HEAD
+=======
+import sys, types
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 from app.llm.router import LLMRouter, LLMUnavailable
 from app.llm.routing import Mode, Task
 from tests.helpers import mk_settings, transport
@@ -47,6 +51,96 @@ async def test_paid_mode_only_paid(tmp_path):
     with pytest.raises(LLMUnavailable): await r2.generate_task(Task.RCA, "s", "p")                            # nothing paid configured
 
 
+<<<<<<< HEAD
+=======
+async def test_copilot_sdk_provider_uses_explicit_token_and_disables_tools(tmp_path, monkeypatch):
+    instances = []
+    class AssistantMessageData:
+        def __init__(self, content): self.content = content
+
+    class FakeSession:
+        async def send_and_wait(self, prompt, **kwargs):
+            self.request = (prompt, kwargs)
+            return types.SimpleNamespace(data=AssistantMessageData('{"copilot":true}'))
+        async def disconnect(self): self.disconnected = True
+
+    class FakeCopilotClient:
+        def __init__(self, **kwargs):
+            self.options, self.sessions = kwargs, []
+            instances.append(self)
+        async def start(self): self.started = True
+        async def list_models(self): return [types.SimpleNamespace(id="copilot-model")]
+        async def create_session(self, **kwargs):
+            self.session_options = kwargs
+            session = FakeSession(); self.sessions.append(session)
+            return session
+        async def stop(self): self.stopped = True
+
+    class FakeInProcessRuntimeConnection:
+        def __init__(self, base_directory=None): self.base_directory = base_directory
+
+    sdk = types.ModuleType("copilot")
+    sdk.CopilotClient = FakeCopilotClient
+    sdk.InProcessRuntimeConnection = FakeInProcessRuntimeConnection
+    events = types.ModuleType("copilot.session_events"); events.AssistantMessageData = AssistantMessageData
+    monkeypatch.setitem(sys.modules, "copilot", sdk)
+    monkeypatch.setitem(sys.modules, "copilot.session_events", events)
+
+    r, _ = router(tmp_path, llm_mode="paid", COPILOT_GITHUB_TOKEN="github_pat_test",
+                  COPILOT_MODELS="copilot-model", ollama_models="", GEMINI_API_KEY=None)
+    verified = await r.verify()
+    assert verified["copilot"]["models"]["copilot-model"]["available"] is True
+    result = await r.generate_task(Task.RCA, "system instructions", "prompt")
+
+    client = instances[0]; session = client.sessions[0]
+    assert result.provider == "copilot" and result.model == "copilot-model"
+    assert client.options["mode"] == "empty"
+    assert client.options["github"] == {"token": "github_pat_test", "use_logged_in_user": False}
+    assert client.options["runtime"].base_directory == str((tmp_path / "copilot").resolve())
+    assert client.session_options["tools"] == {"available_tools": []}
+    assert client.session_options["system_message"] == {"mode": "append", "content": "system instructions"}
+    assert session.request == ("prompt", {"timeout": r.s.llm_timeout, "response_schema": {"type": "object"}})
+    await r.aclose()
+    assert session.disconnected and client.stopped
+
+
+async def test_copilot_verification_explains_unsupported_personal_access_token(tmp_path, monkeypatch):
+    class FakeInProcessRuntimeConnection:
+        def __init__(self, base_directory=None): self.base_directory = base_directory
+
+    class FakeCopilotClient:
+        def __init__(self, **kwargs): pass
+        async def start(self): pass
+        async def list_models(self):
+            raise RuntimeError("Personal Access Tokens are not supported for this endpoint")
+        async def stop(self): pass
+
+    sdk = types.ModuleType("copilot")
+    sdk.CopilotClient = FakeCopilotClient
+    sdk.InProcessRuntimeConnection = FakeInProcessRuntimeConnection
+    monkeypatch.setitem(sys.modules, "copilot", sdk)
+
+    r, _ = router(tmp_path, COPILOT_GITHUB_TOKEN="github_pat_test",
+                  COPILOT_MODELS="copilot-model", ollama_models="", GEMINI_API_KEY=None)
+    verified = await r.verify()
+
+    assert verified["copilot"]["models"]["copilot-model"]["reason"] == (
+        "Personal Access Tokens are not accepted; configure a GitHub OAuth access token"
+    )
+    await r.aclose()
+
+
+async def test_copilot_model_is_paid_and_requires_paid_opt_in(tmp_path):
+    r, _ = router(tmp_path, llm_mode="hybrid", COPILOT_GITHUB_TOKEN="github_pat_test",
+                  COPILOT_MODELS="copilot-model", ollama_models="", GEMINI_API_KEY=None)
+    assert r.provider_usable("copilot") == (True, "")
+    assert not r.any_available()  # A Copilot subscription provider is never enabled as free.
+    r2, _ = router(tmp_path, llm_mode="hybrid", allow_paid=True, COPILOT_GITHUB_TOKEN="github_pat_test",
+                   COPILOT_MODELS="copilot-model", ollama_models="", GEMINI_API_KEY=None)
+    assert r2._rank(Task.RCA)[0][0].provider == "copilot"
+
+
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 async def test_hybrid_is_task_aware_and_paid_needs_permission(tmp_path):
     r, t = router(tmp_path, **PAID, llm_mode="hybrid")
     light, notes = r._rank(Task.CLASSIFY); heavy, _ = r._rank(Task.RCA)

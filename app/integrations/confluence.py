@@ -8,6 +8,7 @@ from app.models import Evidence, IntegrationError, ToolResult
 class Confluence(Integration):
     name = "confluence"
     def _base(self):
+<<<<<<< HEAD
         b = (self.s.confluence_base_url or self.s.jira_base_url or "").rstrip("/")
         return b if b.endswith("/wiki") else b + "/wiki"
     def configured(self):
@@ -16,6 +17,15 @@ class Confluence(Integration):
         if not hasattr(self, "_h"):
             tok = (self.s.confluence_api_token or self.s.jira_api_token).get_secret_value()
             self._h = ReadOnlyHTTP(self._base(), auth=(self.s.confluence_email or self.s.jira_email, tok), headers={"Accept": "application/json"},
+=======
+        b = (self.s.confluence_base_url or "").rstrip("/")
+        return b if b.endswith("/wiki") else b + "/wiki"
+    def configured(self):
+        return bool(self.s.confluence_base_url and self.s.confluence_email and self.s.confluence_api_token)
+    def _http(self):
+        if not hasattr(self, "_h"):
+            self._h = ReadOnlyHTTP(self._base(), auth=(self.s.confluence_email, self.s.confluence_api_token.get_secret_value()), headers={"Accept": "application/json"},
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
                                    timeout=self.s.http_timeout, retries=self.s.http_retries, transport=self.transport)
         return self._h
     async def aclose(self):

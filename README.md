@@ -1,7 +1,11 @@
 # ObserveOps AI
 
 Read-only, evidence-driven NOC/DevOps investigation platform. FastAPI backend + Streamlit UI.
+<<<<<<< HEAD
 Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
+=======
+Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, GitHub Copilot SDK, optional paid OpenAI-compatible.
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 
 ## Run (Windows PowerShell)
 ```powershell
@@ -41,10 +45,21 @@ python scripts\ingest.py --kind rca .\past_rcas
 | `free` | Ollama + free-tier cloud | Gemini counts as free only when `GEMINI_TIER=free`. Never paid. |
 | `hybrid` (default) | Ollama + free cloud; paid only if `LLM_ALLOW_PAID=true` | Light tasks → local; heavy reasoning → free cloud; paid is always last. |
 | `auto` | all eligible, ranked per task | Score = capability fit, success rate, latency, cost, quality-failure history. Paid still needs `LLM_ALLOW_PAID=true`. |
+<<<<<<< HEAD
 | `paid` | `PAID_LLM_*` models only | Choosing this mode is the explicit permission to spend. |
 
 Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
 
+=======
+| `paid` | Paid-tier Gemini, GitHub Copilot, and `PAID_LLM_*` models | Choosing this mode is the explicit permission to use paid or premium-request models. |
+
+Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
+
+GitHub Copilot is available through the official Copilot SDK. Set `COPILOT_GITHUB_TOKEN` to a GitHub OAuth access token and configure `COPILOT_MODELS` in `.env`; GitHub personal access tokens (classic or fine-grained) are rejected by the Copilot model endpoint. Copilot is treated as a paid provider, so hybrid/auto require `LLM_ALLOW_PAID=true` to use it. The SDK stores its runtime data under `OBSERVEOPS_DATA_DIR/copilot` (or `./data/copilot` when unset). See the [Copilot SDK authentication guide](https://github.com/microsoft/copilot-sdk/blob/main/docs/auth/authenticate.md).
+
+The **Integrations** tab shows a compact status table and provides a service-specific setup form. Admin API keys can test entered values without saving, or save them to the backend `.env` and apply the new settings immediately. Secret fields are write-only in the UI; leaving them blank keeps the saved value. Protect the backend `.env` file as it contains credentials.
+
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 ## Fallback engine
 Errors are classified, not just counted: **auth** (never retried with unchanged credentials; provider blocked until reset), **quota** (never retried; model/provider cooled down for `quota_cooldown`), **rate limit** (waits `Retry-After`/`retryDelay`, bounded), **timeout/5xx** (bounded exponential backoff, then provider circuit breaker after 3 failures), **model unavailable** (demoted), **context exceeded** (next model with a larger window, or the evidence is compressed and retried), **invalid JSON** and **failed validation** (handled by the quality loop below). If nothing works you get the deterministic result plus the routing events — never an empty error.
 
@@ -55,7 +70,11 @@ Errors are classified, not just counted: **auth** (never retried with unchanged 
 `UNKNOWN` (no cross-source correlation / no evidence-backed hypothesis → "Root cause not confirmed with available evidence.") · `POSSIBLE` · `STRONGLY_SUPPORTED` (≥2 independent sources tied together by shared IDs, timing, or dependency order; quality passed; no conflicts) · `CONFIRMED` (strongly supported **and** a person stated the root cause in a Jira comment of this incident). 14-section report as Markdown and standalone HTML (`GET /investigations/{id}/report.html`).
 
 ## Retrieval
+<<<<<<< HEAD
 FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
+=======
+FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. FastEmbed downloads its model from Hugging Face on first use; if outbound access is blocked, use a cached model or switch to Ollama. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
+>>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 Document-level permissions = integration ACL + scope ACL (`project:KEY`, `space:KEY`) + private conversation memory. They are applied to what the *platform* indexed; they are **not** a copy of Jira/Confluence per-issue/page security. Index only what your API-key groups may see.
 
 ## Acceptance tests → automated tests
