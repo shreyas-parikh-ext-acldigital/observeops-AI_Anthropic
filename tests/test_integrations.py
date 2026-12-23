@@ -1,17 +1,5 @@
 from datetime import datetime, timedelta, timezone
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
 import base64
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-import base64
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 import pytest
 from app.integrations.aws import AWS
 from app.integrations.datadog import Datadog
@@ -19,7 +7,7 @@ from app.integrations.jira import Jira, adf_text
 from app.integrations.twilio import Twilio
 from app.integrations.confluence import Confluence
 from app.integrations.grafana import Grafana
-from app.models import IntegrationError
+from app.models import IntegrationError, TimeRange
 from tests.helpers import mk_settings, transport, window
 
 
@@ -95,35 +83,13 @@ async def test_jira_issue_and_search(tmp_path):
 
 
 async def test_confluence_and_grafana(tmp_path):
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-    c = Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://x.atlassian.net", JIRA_EMAIL="e", JIRA_API_TOKEN="t"),
-                   transport({"/wiki/rest/api/search": {"results": [{"title": "OTA runbook", "url": "/spaces/OPS/pages/1/OTA", "excerpt": "restart @@@hl@@@mapper@@@endhl@@@", "lastModified": "2026-11-01T00:00:00Z"}]}}))
-    r = await c.call("search", {"query": "ota"}); assert r.rows[0]["Link"] == "https://x.atlassian.net/wiki/spaces/OPS/pages/1/OTA" and "mapper" in r.rows[0]["Excerpt"] and "@@@" not in r.rows[0]["Excerpt"]
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     t = transport({"/wiki/rest/api/search": {"results": [{"title": "OTA runbook", "url": "/spaces/OPS/pages/1/OTA", "excerpt": "restart @@@hl@@@mapper@@@endhl@@@", "lastModified": "2026-11-01T00:00:00Z"}]}})
     c = Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://jira.example", JIRA_EMAIL="jira@example", JIRA_API_TOKEN="jira-token",
                                CONFLUENCE_BASE_URL="https://x.atlassian.net/wiki", CONFLUENCE_EMAIL="confluence@example", CONFLUENCE_API_TOKEN="confluence-token"),
                    t)
     r = await c.call("search", {"query": "ota"}); assert r.rows[0]["Link"] == "https://x.atlassian.net/wiki/spaces/OPS/pages/1/OTA" and "mapper" in r.rows[0]["Excerpt"] and "@@@" not in r.rows[0]["Excerpt"]
     assert base64.b64decode(t.seen[0].headers["authorization"].split()[1]).decode() == "confluence@example:confluence-token"
-    assert not Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://jira.example", JIRA_EMAIL="jira@example", JIRA_API_TOKEN="jira-token")).configured()
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
-=======
-    c = Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://x.atlassian.net", JIRA_EMAIL="e", JIRA_API_TOKEN="t"),
-                   transport({"/wiki/rest/api/search": {"results": [{"title": "OTA runbook", "url": "/spaces/OPS/pages/1/OTA", "excerpt": "restart @@@hl@@@mapper@@@endhl@@@", "lastModified": "2026-11-01T00:00:00Z"}]}}))
-    r = await c.call("search", {"query": "ota"}); assert r.rows[0]["Link"] == "https://x.atlassian.net/wiki/spaces/OPS/pages/1/OTA" and "mapper" in r.rows[0]["Excerpt"] and "@@@" not in r.rows[0]["Excerpt"]
-<<<<<<< HEAD
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+    assert Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://jira.example", JIRA_EMAIL="jira@example", JIRA_API_TOKEN="jira-token")).configured()
     g = Grafana(mk_settings(tmp_path, GRAFANA_URL="https://g.test", GRAFANA_TOKEN="t"), transport({"/api/alertmanager/grafana/api/v2/alerts": [
         {"labels": {"alertname": "HighLatency", "severity": "critical", "service": "api"}, "annotations": {"summary": "p99 high"}, "startsAt": "2026-12-19T10:00:00Z", "status": {"state": "active"}, "generatorURL": "https://g.test/alerting/1"}]}))
     r = await g.call("alerts", {}); assert r.rows[0]["Alert"] == "HighLatency" and r.evidence[0].severity == "critical"
@@ -155,9 +121,44 @@ async def test_aws_cost_spike_and_metrics(tmp_path):
     aws = AWS(mk_settings(tmp_path, AWS_REGION="us-east-1"), lambda svc: fake[svc])
     w = window()
     w.start = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    w.end = datetime(2026, 12, 20, tzinfo=timezone.utc)
     r = await aws.call("cost_spike", {"window": w})
-    assert r.rows[0]["Service"] == "AWS Lambda" and r.rows[0]["Delta"] == 85.0 and r.rows[0]["Change"] == "+850%" and r.evidence[0].kind == "cost"
+    assert r.rows[0]["Date"] == "2026-12-19" and r.rows[0]["Service"] == "AWS Lambda" and r.rows[0]["Delta"] == 85.0 and r.rows[0]["Change"] == "+850%" and r.evidence[0].kind == "cost"
     assert not any(x["Service"] == "Amazon S3" for x in r.rows)               # unchanged services excluded
     m = await aws.call("cw_metric", {"window": w, "namespace": "AWS/ApiGateway", "metric": "5XXError"})
     assert m.rows[0]["Series"] == "ApiName=orders-api" and m.rows[0]["Peak"] == 14.0 and len(m.evidence) == 1 and m.evidence[0].service == "orders-api"
     al = await aws.call("cw_alarms", {"state": "ALARM"}); assert al.rows[0]["Alarm"] == "orders-5xx"
+
+
+async def test_aws_cost_spike_compares_each_selected_day_with_seven_calendar_days(tmp_path):
+    costs = {
+        "AWS Lambda": {f"2026-12-{day}": 10 for day in range(11, 18)} | {"2026-12-18": 40, "2026-12-19": 25},
+        "Amazon S3": {f"2026-12-{day}": 5 for day in range(11, 20)},
+        "Amazon DynamoDB": {"2026-12-17": 70},
+    }
+
+    class RangeCE:
+        def get_cost_and_usage(self, **kw):
+            start = datetime.fromisoformat(kw["TimePeriod"]["Start"]).date()
+            end = datetime.fromisoformat(kw["TimePeriod"]["End"]).date()
+            periods = []
+            for offset in range((end - start).days):
+                day = start + timedelta(days=offset)
+                key = day.isoformat()
+                groups = [
+                    {"Keys": [service], "Metrics": {"UnblendedCost": {"Amount": str(amounts[key])}}}
+                    for service, amounts in costs.items() if key in amounts
+                ]
+                periods.append({"TimePeriod": {"Start": key}, "Groups": groups})
+            return {"ResultsByTime": periods}
+
+    aws = AWS(mk_settings(tmp_path, AWS_REGION="us-east-1"), lambda _: RangeCE())
+    window_range = TimeRange(datetime(2026, 12, 18, tzinfo=timezone.utc), datetime(2026, 12, 20, tzinfo=timezone.utc))
+    result = await aws.call("cost_spike", {"window": window_range})
+
+    lambda_rows = [row for row in result.rows if row["Service"] == "AWS Lambda"]
+    dynamodb_rows = [row for row in result.rows if row["Service"] == "Amazon DynamoDB"]
+    assert [(row["Date"], row["Delta"]) for row in lambda_rows] == [("2026-12-18", 30.0), ("2026-12-19", 10.71)]
+    assert [(row["Date"], row["7-day avg"]) for row in dynamodb_rows] == [("2026-12-18", 10.0), ("2026-12-19", 10.0)]
+    assert not any(row["Service"] == "Amazon S3" for row in result.rows)
+    assert {item.data["Date"] for item in result.evidence} == {"2026-12-18", "2026-12-19"}

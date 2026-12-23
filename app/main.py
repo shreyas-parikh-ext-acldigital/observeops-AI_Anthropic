@@ -1,59 +1,18 @@
 from __future__ import annotations
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-import asyncio, uuid
-from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+
 import asyncio, json, uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from dotenv import set_key
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, SecretStr
-from dotenv import set_key
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
-import asyncio, uuid
-from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
 from app.agent import Agent
 from app.cache import TTLCache
 from app.config import Settings, get_settings
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-from app.integrations.registry import Registry
-=======
 from app.integrations.registry import ALL, Registry
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-from app.integrations.registry import Registry
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-from app.integrations.registry import ALL, Registry
-=======
-from app.integrations.registry import Registry
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
-from app.investigations import InvestigationStore
+from app.investigations import InvestigationStore, PostgresInvestigationStore
 from app.metrics import Metrics
 from app.llm.router import LLMRouter
 from app.rag.hybrid import HybridRAG
@@ -94,12 +53,7 @@ class SyncRequest(BaseModel):
     limit: int = Field(50, ge=1, le=200)
 
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+
 class IntegrationConfigRequest(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
 
@@ -169,14 +123,6 @@ def _integration_settings(settings: Settings, name: str, values: dict[str, str])
     return settings.model_copy(update=updates), saved
 
 
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 def build_rag(settings: Settings) -> HybridRAG | None:
     if not settings.rag_enabled: return None
     from pathlib import Path
@@ -199,13 +145,38 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         app.state.llm = llm or LLMRouter(settings)
         app.state.rag = (await asyncio.to_thread(build_rag, settings)) if rag == "auto" else rag
         app.state.invs, app.state.metrics, app.state.jobs = InvestigationStore(settings.data_dir), Metrics(), set()
-        app.state.agent = Agent(settings, app.state.registry, app.state.llm, app.state.rag, app.state.audit, TTLCache(settings.cache_ttl), app.state.invs, app.state.metrics)
-        verify = asyncio.create_task(app.state.llm.verify())      # don't block startup on model discovery
-        yield
-        verify.cancel()
-        await app.state.registry.aclose(); await app.state.llm.aclose()
+        app.state.queue = None
+        persistent_store = None
+        verify = None
+        try:
+            if settings.job_queue_enabled:
+                if not settings.database_url:
+                    raise RuntimeError("JOB_QUEUE_ENABLED requires DATABASE_URL")
+                persistent_store = PostgresInvestigationStore(settings.data_dir, settings.database_url.get_secret_value())
+                await asyncio.to_thread(persistent_store.initialize)
+                from arq import create_pool
+                from arq.connections import RedisSettings
+
+                app.state.queue = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+                app.state.invs = persistent_store
+            app.state.agent = Agent(settings, app.state.registry, app.state.llm, app.state.rag, app.state.audit, TTLCache(settings.cache_ttl), app.state.invs, app.state.metrics)
+            verify = asyncio.create_task(app.state.llm.verify())      # don't block startup on model discovery
+            yield
+        finally:
+            if verify:
+                verify.cancel()
+            if app.state.queue is not None:
+                await app.state.queue.aclose()
+            if persistent_store is not None:
+                await asyncio.to_thread(persistent_store.close)
+            await app.state.registry.aclose()
+            await app.state.llm.aclose()
 
     app = FastAPI(title="ObserveOps AI", version="2.0.0", lifespan=lifespan)
+    if settings.otel_enabled:
+        from app.observability import instrument_fastapi
+
+        instrument_fastapi(app, settings)
 
     @app.exception_handler(Exception)
     async def _err(_: Request, exc: Exception):
@@ -219,12 +190,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         res = await request.app.state.registry.validate_all()
         return [r for r in res if p.allows(r["integration"])]
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+
     @app.post("/integrations/{name}/test")
     async def test_integration(name: str, body: IntegrationConfigRequest, request: Request,
                                p: Principal = Depends(current_principal)):
@@ -261,14 +227,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         await old.aclose()
         return {"integration": name, "configured": new.configured(), "saved_fields": sorted(saved)}
 
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+
     @app.get("/health/llm")
     async def health_llm(request: Request, refresh: bool = False, p: Principal = Depends(current_principal)):
         if refresh: await request.app.state.llm.verify()
@@ -291,38 +250,65 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     @app.post("/investigate", status_code=202)
     async def investigate(body: ChatRequest, request: Request, p: Principal = Depends(current_principal)):
         """Starts the request in the background and returns immediately; poll GET /investigations/{id} for live progress."""
-        st = request.app.state; rec = st.invs.new(p.user, body.session_id, body.query); rec.step("queued")
+        st = request.app.state
+        auth_context = {
+            "user": p.user,
+            "integrations": p.integrations,
+            "admin": p.admin,
+            "scopes": p.scopes,
+            "page": body.page,
+            "page_size": body.page_size,
+            "deep": body.deep,
+        }
+        rec = await asyncio.to_thread(st.invs.new, p.user, body.session_id, body.query, auth_context)
+        rec.step("queued")
+        if st.queue is not None:
+            await asyncio.to_thread(st.invs.persist, rec)
+            try:
+                job = await st.queue.enqueue_job("run_investigation", rec.id, _job_id=f"investigation:{rec.id}")
+                if job is None:
+                    raise RuntimeError("The investigation job was not accepted by the queue")
+            except Exception as e:
+                rec.status = "failed"
+                rec.response = {"answer": "Investigation could not be queued.", "mode": "error"}
+                rec.step("queue failed", mask(e)[:200])
+                await asyncio.to_thread(st.invs.persist, rec)
+                st.audit.write(event="investigation_enqueue_failed", user=p.user, investigation=rec.id, error=mask(e))
+                raise HTTPException(503, "Investigation queue is unavailable") from e
+            return {"investigation_id": rec.id, "session_id": body.session_id}
+
         async def job():
             try: await st.agent.handle(body.query, p, body.session_id, body.page, body.page_size, body.deep, record=rec)
             except Exception as e: rec.status = "failed"; rec.response = {"answer": f"Investigation failed: {mask(e)[:300]}", "mode": "error"}
         t = asyncio.create_task(job()); st.jobs.add(t); t.add_done_callback(st.jobs.discard)
         return {"investigation_id": rec.id, "session_id": body.session_id}
 
-    def _rec(request: Request, inv_id: str, p: Principal):
-        r = request.app.state.invs.get(inv_id, p)
+    async def _rec(request: Request, inv_id: str, p: Principal):
+        r = await asyncio.to_thread(request.app.state.invs.get, inv_id, p)
         if not r: raise HTTPException(404, "Investigation not found")           # also returned for other users' investigations
         return r
 
     @app.get("/investigations")
     async def list_investigations(request: Request, p: Principal = Depends(current_principal)):
-        return [{k: v for k, v in r.public().items() if k not in ("response", "progress")} for r in request.app.state.invs.list_for(p)]
+        records = await asyncio.to_thread(request.app.state.invs.list_for, p)
+        return [{k: v for k, v in r.public().items() if k not in ("response", "progress")} for r in records]
 
     @app.get("/investigations/{inv_id}")
     async def get_investigation(inv_id: str, request: Request, p: Principal = Depends(current_principal)):
-        return _rec(request, inv_id, p).public()
+        return (await _rec(request, inv_id, p)).public()
 
     @app.get("/investigations/{inv_id}/evidence")
     async def get_evidence(inv_id: str, request: Request, source: str | None = None, severity: str | None = None, p: Principal = Depends(current_principal)):
-        ev = _rec(request, inv_id, p).evidence
+        ev = (await _rec(request, inv_id, p)).evidence
         return [e for e in ev if (not source or e["source"] == source) and (not severity or e["severity"] == severity)]
 
     @app.get("/investigations/{inv_id}/timeline")
     async def get_timeline(inv_id: str, request: Request, p: Principal = Depends(current_principal)):
-        return _rec(request, inv_id, p).timeline
+        return (await _rec(request, inv_id, p)).timeline
 
     @app.get("/investigations/{inv_id}/report.{fmt}")
     async def get_report(inv_id: str, fmt: str, request: Request, p: Principal = Depends(current_principal)):
-        r = _rec(request, inv_id, p)
+        r = await _rec(request, inv_id, p)
         body = {"html": r.report_html, "md": r.report_md}.get(fmt)
         if not body: raise HTTPException(404, "No report for this investigation (reports are produced for investigation/RCA requests)")
         return Response(body, media_type="text/html" if fmt == "html" else "text/markdown", headers={

@@ -3,6 +3,8 @@ import asyncio, re, time
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
 
 from app import render
 from app.cache import TTLCache
@@ -134,23 +136,35 @@ class Agent:
     async def handle(self, query: str, principal: Principal, session_id: str = "default", page: int = 1, page_size: int = 25, deep: bool = False,
                      record: Record | None = None) -> ChatResponse:
         t0 = time.perf_counter(); tm: dict[str, float] = {}
-        rec = record or self.invs.new(principal.user, session_id, query)
-        try:
-            resp = await self._handle(query, principal, session_id, page, page_size, deep, rec, t0, tm)
-        except Exception as e:
-            rec.status = "failed"; rec.step("failed", mask(e)[:200]); raise
-        rec.status, rec.mode, rec.response = "done", resp.mode, resp.dict(); rec.step("done", f"{resp.timings.get('total_ms', 0):.0f} ms")
-        resp.investigation_id = rec.id
-        self.metrics.record(resp.mode, resp.timings.get("total_ms", 0), resp.timings.get("tools_ms", 0), resp.timings.get("llm_ms", 0), resp.timings.get("plan_ms", 0),
-                            sum(1 for s in resp.sources if s["cached"]), len(resp.sources))
-        if rec.report_html or rec.evidence: self.invs.persist(rec)
-        return resp
+        rec = record or await asyncio.to_thread(self.invs.new, principal.user, session_id, query)
+        with trace.get_tracer("observeops.agent").start_as_current_span("observeops.investigation") as span:
+            span.set_attribute("observeops.investigation.id", rec.id)
+            try:
+                resp = await self._handle(query, principal, session_id, page, page_size, deep, rec, t0, tm)
+            except Exception as e:
+                rec.status = "failed"; rec.step("failed", mask(e)[:200])
+                span.set_attribute("error.type", type(e).__name__)
+                span.set_status(Status(StatusCode.ERROR))
+                if getattr(self.invs, "persist_all", False):
+                    await asyncio.to_thread(self.invs.persist, rec)
+                raise
+            rec.status, rec.mode, rec.response = "done", resp.mode, resp.dict()
+            rec.step("done", f"{resp.timings.get('total_ms', 0):.0f} ms")
+            resp.investigation_id = rec.id
+            span.set_attribute("observeops.investigation.mode", resp.mode)
+            span.set_attribute("observeops.investigation.status", rec.status)
+            span.set_attribute("observeops.investigation.evidence_count", len(rec.evidence))
+            self.metrics.record(resp.mode, resp.timings.get("total_ms", 0), resp.timings.get("tools_ms", 0), resp.timings.get("llm_ms", 0), resp.timings.get("plan_ms", 0),
+                                sum(1 for s in resp.sources if s["cached"]), len(resp.sources))
+            if rec.report_html or rec.evidence or getattr(self.invs, "persist_all", False):
+                await asyncio.to_thread(self.invs.persist, rec)
+            return resp
 
     async def _handle(self, query, principal, session_id, page, page_size, deep, rec: Record, t0, tm) -> ChatResponse:
         rec.step("planning")
         avail = set(self.registry.configured_for(principal))
         prev = self.sessions.get(session_id)
-        prev_rec = self.invs.get(prev.inv_id, principal) if prev and prev.inv_id else None
+        prev_rec = await asyncio.to_thread(self.invs.get, prev.inv_id, principal) if prev and prev.inv_id else None
         ent0 = extract_entities(query, self.s.services())
         if (prev_rec and prev_rec.store and prev_rec.mode in _INV_MODES and is_followup_question(query) and parse_time(query, tz_name=self.s.tz) is None
                 and not ent0.tickets and not (set(ent0.integrations) - {r.tool.split(".")[0] for r in prev_rec.results})):

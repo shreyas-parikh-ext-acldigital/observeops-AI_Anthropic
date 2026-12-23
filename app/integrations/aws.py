@@ -22,19 +22,11 @@ class AWS(Integration):
     def _session(self):
         import boto3
         x, kw = self.s, {}
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+
         if x.aws_profile: kw["profile_name"] = x.aws_profile
         elif x.aws_access_key_id and x.aws_secret_access_key:
             kw.update(aws_access_key_id=x.aws_access_key_id, aws_secret_access_key=x.aws_secret_access_key.get_secret_value(),
                       aws_session_token=x.aws_session_token.get_secret_value() if x.aws_session_token else None)
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         if x.aws_auth_method == "profile":
             if not x.aws_profile: raise IntegrationError("AWS_AUTH_METHOD=profile requires AWS_PROFILE")
             kw["profile_name"] = x.aws_profile
@@ -48,20 +40,8 @@ class AWS(Integration):
             elif x.aws_access_key_id and x.aws_secret_access_key:
                 kw.update(aws_access_key_id=x.aws_access_key_id, aws_secret_access_key=x.aws_secret_access_key.get_secret_value(),
                           aws_session_token=x.aws_session_token.get_secret_value() if x.aws_session_token else None)
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
-        if x.aws_profile: kw["profile_name"] = x.aws_profile
-        elif x.aws_access_key_id and x.aws_secret_access_key:
-            kw.update(aws_access_key_id=x.aws_access_key_id, aws_secret_access_key=x.aws_secret_access_key.get_secret_value(),
-                      aws_session_token=x.aws_session_token.get_secret_value() if x.aws_session_token else None)
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         base = boto3.Session(region_name=x.aws_region, **kw)
-        if not x.aws_role_arn: return base
+        if x.aws_auth_method == "profile" or not x.aws_role_arn: return base
         if self._role_creds is None or self._role_exp - time.time() < 300:     # assume (or refresh) the read-only role
             r = base.client("sts").assume_role(RoleArn=x.aws_role_arn, RoleSessionName="observeops-readonly", DurationSeconds=3600,
                                                **({"ExternalId": x.aws_external_id} if x.aws_external_id else {}))["Credentials"]
@@ -71,7 +51,8 @@ class AWS(Integration):
         return boto3.Session(region_name=x.aws_region, aws_access_key_id=c["AccessKeyId"], aws_secret_access_key=c["SecretAccessKey"], aws_session_token=c["SessionToken"])
 
     async def _prep(self):
-        if self.s.aws_role_arn and not self.transport and (self._role_creds is None or self._role_exp - time.time() < 300):
+        if (self.s.aws_auth_method != "profile" and self.s.aws_role_arn and not self.transport
+                and (self._role_creds is None or self._role_exp - time.time() < 300)):
             await self._run(self._session)
 
     def _c(self, svc):
@@ -108,7 +89,7 @@ class AWS(Integration):
 
     def specs(self):
         return [ToolSpec("cost_by_service", "AWS spend per service over a window (UTC days)", {"window": "time range", "top": "top N services"}, self.cost_by_service),
-                ToolSpec("cost_spike", "Compare a day's spend per service vs the previous 7-day average", {"window": "the day to analyse"}, self.cost_spike),
+                ToolSpec("cost_spike", "Compare each selected day's spend per service with its preceding 7 daily values", {"window": "time range to analyse"}, self.cost_spike),
                 ToolSpec("cost_drilldown", "Usage-type breakdown of one service's cost vs baseline", {"window": "the day", "service": "exact AWS service name e.g. 'AWS Lambda'"}, self.cost_drilldown),
                 ToolSpec("cw_metric", "CloudWatch metric statistics + anomalies (discovers dimensions if omitted)",
                          {"window": "time range", "namespace": "e.g. AWS/ApiGateway, AWS/Lambda", "metric": "e.g. 5XXError, Errors", "stat": "Sum|Average|Maximum", "period": "seconds", "dimensions": "dict optional", "limit_series": "max series"}, self.cw_metric),
@@ -118,6 +99,12 @@ class AWS(Integration):
     # ---------- cost
     def _day(self, window: TimeRange):
         return window.start.astimezone(ZoneInfo(self.s.tz)).date()
+
+    def _selected_days(self, window: TimeRange):
+        start = window.start.astimezone(ZoneInfo(self.s.tz)).date()
+        last_instant = window.end - timedelta(microseconds=1) if window.end > window.start else window.start
+        end = last_instant.astimezone(ZoneInfo(self.s.tz)).date()
+        return start, max(start, end)
 
     async def _ce(self, start, end, group, flt=None):
         kw = dict(TimePeriod={"Start": start.isoformat(), "End": end.isoformat()}, Granularity="DAILY", Metrics=["UnblendedCost"], GroupBy=[{"Type": "DIMENSION", "Key": group}])
@@ -151,23 +138,50 @@ class AWS(Integration):
         return w
 
     async def cost_spike(self, window: TimeRange) -> ToolResult:
-        day = self._day(window)
-        d = self._per_day(await self._ce(day - timedelta(days=7), day + timedelta(days=1), "SERVICE"))
-        rows, ev, key = [], [], day.isoformat()
-        for svc, days in d.items():
-            base = [v for k, v in days.items() if k != key]
-            avg = sum(base) / len(base) if base else 0.0
-            cur = days.get(key, 0.0); delta = cur - avg
-            rows.append((delta, {"Service": svc, "Day cost": round(cur, 2), "7-day avg": round(avg, 2), "Delta": round(delta, 2), "Change": f"{100 * delta / avg:+.0f}%" if avg > 0.01 else "new"}))
-        rows.sort(key=lambda x: -x[0])
-        out = [r for _, r in rows if abs(r["Delta"]) >= 0.01][:15]
-        for r in out[:5]:
-            if r["Delta"] > 0:
-                ev.append(Evidence("aws", "cost", f"{r['Service']} cost {r['Day cost']} USD on {key} vs 7-day avg {r['7-day avg']} USD ({r['Change']})",
-                                   datetime(day.year, day.month, day.day, tzinfo=timezone.utc), severity="warning", data=r))
-        tot, base_tot = sum(r["Day cost"] for _, r in rows), sum(r["7-day avg"] for _, r in rows)
-        return ToolResult("aws.cost_spike", ["Service", "Day cost", "7-day avg", "Delta", "Change"], out,
-                          f"{key}: total ${tot:,.2f} vs 7-day average ${base_tot:,.2f} ({tot - base_tot:+,.2f})", ev, self._ce_warn())
+        start_day, end_day = self._selected_days(window)
+        d = self._per_day(await self._ce(start_day - timedelta(days=7), end_day + timedelta(days=1), "SERVICE"))
+        out, ev, daily_summary = [], [], []
+        day = start_day
+        while day <= end_day:
+            key = day.isoformat()
+            baseline_keys = [(day - timedelta(days=n)).isoformat() for n in range(7, 0, -1)]
+            daily_rows = []
+            for svc, costs in d.items():
+                baseline = [costs.get(k, 0.0) for k in baseline_keys]
+                avg = sum(baseline) / 7
+                cur = costs.get(key, 0.0)
+                delta = cur - avg
+                daily_rows.append({
+                    "Date": key,
+                    "Service": svc,
+                    "Day cost": round(cur, 2),
+                    "7-day avg": round(avg, 2),
+                    "Delta": round(delta, 2),
+                    "Change": f"{100 * delta / avg:+.0f}%" if avg > 0.01 else "new",
+                })
+            daily_rows.sort(key=lambda row: (-row["Delta"], row["Service"]))
+            changed = [row for row in daily_rows if abs(row["Delta"]) >= 0.01]
+            out.extend(changed[:15])
+            for row in [item for item in changed if item["Delta"] > 0][:5]:
+                ev.append(Evidence(
+                    "aws", "cost",
+                    f"{row['Service']} cost {row['Day cost']} USD on {key} vs preceding 7-day average {row['7-day avg']} USD ({row['Change']})",
+                    datetime(day.year, day.month, day.day, tzinfo=timezone.utc),
+                    severity="warning",
+                    data=row,
+                ))
+            current_total = sum(costs.get(key, 0.0) for costs in d.values())
+            baseline_total = sum(sum(costs.get(k, 0.0) for k in baseline_keys) / 7 for costs in d.values())
+            daily_summary.append(f"{key}: ${current_total:,.2f} vs ${baseline_total:,.2f} baseline ({current_total - baseline_total:+,.2f})")
+            day += timedelta(days=1)
+        return ToolResult(
+            "aws.cost_spike",
+            ["Date", "Service", "Day cost", "7-day avg", "Delta", "Change"],
+            out,
+            "Per-day totals (selected day vs preceding 7 daily values): " + "; ".join(daily_summary),
+            ev,
+            self._ce_warn(),
+        )
 
     async def cost_drilldown(self, window: TimeRange, service: str) -> ToolResult:
         day = self._day(window)

@@ -30,3 +30,15 @@ temp/
 
 # Local databases
 *.db
+
+
+# Runtime data
+data/audit.jsonl
+data/observeops.db
+data/qdrant/
+data/copilot/
+data/investigations/
+
+
+# Logs
+*.log

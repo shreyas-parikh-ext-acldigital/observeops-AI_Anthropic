@@ -2,19 +2,7 @@ from __future__ import annotations
 import asyncio, hashlib, json, re, time
 from collections import deque
 from dataclasses import dataclass, field
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
 from pathlib import Path
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-from pathlib import Path
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 import httpx
 from app.llm.routing import Mode, ModelInfo, ModelStats, PROFILES, Task, build_catalog, rank
 from app.security import mask, redact_for_cloud
@@ -96,44 +84,14 @@ def _retry_after(r: httpx.Response) -> float | None:
 
 class LLMRouter:
     """Mode-aware, task-aware, health-aware routing with a classified fallback engine.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
-=======
     Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), copilot, paid (any OpenAI-compatible API)."""
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), copilot, paid (any OpenAI-compatible API)."""
-=======
-    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
     def __init__(self, settings, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep, clock=time.monotonic):
         self.s, self._sleep, self._now = settings, sleep, clock
         self.mode = Mode.parse(settings.llm_mode)
         self.catalog: list[ModelInfo] = build_catalog(settings)
         self.stats: dict[tuple, ModelStats] = {m.key: ModelStats() for m in self.catalog}
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
-=======
         self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "copilot", "paid")}
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "copilot", "paid")}
-=======
-        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         self.state: dict[tuple[str, str], ModelState] = {}
         for m in self.catalog:
             ok = self._configured(m.provider)
@@ -144,24 +102,6 @@ class LLMRouter:
         self.o = httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, transport=transport)
         self.p = httpx.AsyncClient(base_url=(settings.paid_base_url or "http://paid.invalid").rstrip("/"), timeout=settings.llm_timeout, transport=transport,
                                    headers={"Authorization": f"Bearer {settings.paid_api_key.get_secret_value()}"} if settings.paid_api_key else {})
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-        self.last_verify: dict = {}
-
-    async def aclose(self): await asyncio.gather(self.g.aclose(), self.o.aclose(), self.p.aclose())
-
-    def _configured(self, provider: str) -> bool:
-        return {"gemini": bool(self.s.gemini_api_key), "ollama": True, "paid": bool(self.s.paid_api_key and self.s.paid_base_url)}[provider]
-
-    def _fp(self, provider: str) -> str:
-        secret = {"gemini": self.s.gemini_api_key, "paid": self.s.paid_api_key}.get(provider)
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         self._copilot_runtime = None
         self._copilot_lock = asyncio.Lock()
         self.last_verify: dict = {}
@@ -176,46 +116,13 @@ class LLMRouter:
 
     def _fp(self, provider: str) -> str:
         secret = {"gemini": self.s.gemini_api_key, "copilot": self.s.copilot_github_token, "paid": self.s.paid_api_key}.get(provider)
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
-        self.last_verify: dict = {}
-
-    async def aclose(self): await asyncio.gather(self.g.aclose(), self.o.aclose(), self.p.aclose())
-
-    def _configured(self, provider: str) -> bool:
-        return {"gemini": bool(self.s.gemini_api_key), "ollama": True, "paid": bool(self.s.paid_api_key and self.s.paid_base_url)}[provider]
-
-    def _fp(self, provider: str) -> str:
-        secret = {"gemini": self.s.gemini_api_key, "paid": self.s.paid_api_key}.get(provider)
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         return hashlib.sha256((secret.get_secret_value() if secret else "").encode()).hexdigest()[:12]
 
     # ------------------------------------------------------------------ verification / health
     async def verify(self) -> dict:
         rep = {"mode": self.mode.value, "gemini": {"configured": bool(self.s.gemini_api_key), "tier": self.s.gemini_tier, "models": {}},
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-               "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
-=======
                "ollama": {"reachable": False, "models": {}}, "copilot": {"configured": self._configured("copilot"), "models": {}},
                "paid": {"configured": self._configured("paid"), "models": {}}}
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-               "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-               "ollama": {"reachable": False, "models": {}}, "copilot": {"configured": self._configured("copilot"), "models": {}},
-               "paid": {"configured": self._configured("paid"), "models": {}}}
-=======
-               "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         if self.s.gemini_api_key:
             try:
                 names, tok = set(), None
@@ -234,24 +141,6 @@ class LLMRouter:
             except Exception as e: rep["gemini"]["error"] = mask(e)
         else:
             for m in self.s.gemini_model_list(): rep["gemini"]["models"][m] = {"available": False, "reason": "GEMINI_API_KEY not set"}
-        try:
-            r = await self.o.get("/api/tags"); r.raise_for_status()
-            have = {m["name"] for m in r.json().get("models", [])}; rep["ollama"]["reachable"] = True
-            for m in self.s.ollama_model_list():
-                st = self.state[("ollama", m)]; st.available = m in have or f"{m}:latest" in have
-                st.reason = "" if st.available else f"not pulled (run: ollama pull {m})"
-                rep["ollama"]["models"][m] = {"available": st.available, "reason": st.reason}
-        except Exception as e:
-            rep["ollama"]["error"] = mask(e)
-            for m in self.s.ollama_model_list(): self.state[("ollama", m)].available = False; self.state[("ollama", m)].reason = "Ollama unreachable"
-        for m in self.s.paid_model_list():
-            rep["paid"]["models"][m] = {"available": self._configured("paid"), "reason": "" if self._configured("paid") else "PAID_LLM_BASE_URL/PAID_LLM_API_KEY not set"}
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         if self._configured("copilot"):
             try:
                 available = {m.id for m in await (await self._get_copilot_runtime()).list_models()}
@@ -271,14 +160,18 @@ class LLMRouter:
         else:
             for m in self.s.copilot_model_list():
                 rep["copilot"]["models"][m] = {"available": False, "reason": "COPILOT_GITHUB_TOKEN not set"}
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+        try:
+            r = await self.o.get("/api/tags"); r.raise_for_status()
+            have = {m["name"] for m in r.json().get("models", [])}; rep["ollama"]["reachable"] = True
+            for m in self.s.ollama_model_list():
+                st = self.state[("ollama", m)]; st.available = m in have or f"{m}:latest" in have
+                st.reason = "" if st.available else f"not pulled (run: ollama pull {m})"
+                rep["ollama"]["models"][m] = {"available": st.available, "reason": st.reason}
+        except Exception as e:
+            rep["ollama"]["error"] = mask(e)
+            for m in self.s.ollama_model_list(): self.state[("ollama", m)].available = False; self.state[("ollama", m)].reason = "Ollama unreachable"
+        for m in self.s.paid_model_list():
+            rep["paid"]["models"][m] = {"available": self._configured("paid"), "reason": "" if self._configured("paid") else "PAID_LLM_BASE_URL/PAID_LLM_API_KEY not set"}
         self.last_verify = rep
         return rep
 
@@ -363,22 +256,7 @@ class LLMRouter:
         name = f"{m.provider}:{m.model}"
         for n in range(self.s.llm_retries + 1):
             try:
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-                text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
-=======
                 text = await {"gemini": self._gemini, "ollama": self._ollama, "copilot": self._copilot, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-                text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-                text = await {"gemini": self._gemini, "ollama": self._ollama, "copilot": self._copilot, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
-=======
-                text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
                 ms = (time.perf_counter() - t0) * 1000
                 st.fails = ps.fails = 0; stats.record(True, ms)
                 self._event(route, name, "ok", f"{ms:.0f} ms")
@@ -423,12 +301,46 @@ class LLMRouter:
         if (provider, model) in self.stats and not ok: self.stats[(provider, model)].quality_fail += 1
 
     # ------------------------------------------------------------------ providers
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+    @staticmethod
+    def _classify(r: httpx.Response):
+        if r.status_code < 400: return
+        t = r.text
+        if r.status_code == 401 or re.search(r"API_KEY_INVALID|API key (not valid|expired)|invalid_api_key|expired", t, re.I) and r.status_code in (400, 403): raise AuthError(f"HTTP {r.status_code}: credentials rejected or expired")
+        if r.status_code == 429:
+            ra = _retry_after(r)
+            if re.search(r"insufficient_quota|PerDay|per day|billing|exceeded your current quota", t, re.I) and not re.search(r"PerMinute|per minute", t, re.I): raise QuotaError("quota exhausted", ra)
+            raise RateLimit("rate limited", ra)
+        if r.status_code in (403, 404): raise ModelUnavailable(f"HTTP {r.status_code} — model not accessible with this key/host")
+        if r.status_code == 413 or re.search(r"context[_ ]length|maximum (number of )?tokens|too long|exceeds the (maximum|limit)", t, re.I): raise ContextExceeded(mask(t[:120]))
+        if r.status_code >= 500: raise Transient(f"HTTP {r.status_code}")
+        raise RuntimeError(f"HTTP {r.status_code}: {mask(t[:160])}")
+
+    async def _gemini(self, m, system, prompt, json_mode, temperature, est) -> str:
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "systemInstruction": {"parts": [{"text": system}]},
+                "generationConfig": {"temperature": temperature, **({"responseMimeType": "application/json"} if json_mode else {})}}
+        r = await self.g.post(f"/v1beta/models/{m.model}:generateContent", json=body); self._classify(r)
+        d = r.json(); cands = d.get("candidates") or []
+        if not cands: raise RuntimeError(f"no candidates (feedback: {d.get('promptFeedback')})")
+        text = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", []))
+        if not text.strip(): raise RuntimeError(f"empty response (finishReason={cands[0].get('finishReason')})")
+        return text
+
+    async def _ollama(self, m, system, prompt, json_mode, temperature, est) -> str:
+        body = {"model": m.model, "stream": False, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                "options": {"temperature": temperature, "num_ctx": min(m.ctx_window, max(4096, est + 2048))}, **({"format": "json"} if json_mode else {})}
+        r = await self.o.post("/api/chat", json=body); self._classify(r)
+        text = r.json().get("message", {}).get("content", "")
+        if not text.strip(): raise RuntimeError("empty response")
+        return text
+
+    async def _paid(self, m, system, prompt, json_mode, temperature, est) -> str:
+        body = {"model": m.model, "temperature": temperature, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                **({"response_format": {"type": "json_object"}} if json_mode else {})}
+        r = await self.p.post("/chat/completions", json=body); self._classify(r)
+        text = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
+        if not (text or "").strip(): raise RuntimeError("empty response")
+        return text
+
     async def _get_copilot_runtime(self):
         if self._copilot_runtime is not None: return self._copilot_runtime
         async with self._copilot_lock:
@@ -475,51 +387,3 @@ class LLMRouter:
             raise
         finally:
             if session is not None: await session.disconnect()
-
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
-    @staticmethod
-    def _classify(r: httpx.Response):
-        if r.status_code < 400: return
-        t = r.text
-        if r.status_code == 401 or re.search(r"API_KEY_INVALID|API key (not valid|expired)|invalid_api_key|expired", t, re.I) and r.status_code in (400, 403): raise AuthError(f"HTTP {r.status_code}: credentials rejected or expired")
-        if r.status_code == 429:
-            ra = _retry_after(r)
-            if re.search(r"insufficient_quota|PerDay|per day|billing|exceeded your current quota", t, re.I) and not re.search(r"PerMinute|per minute", t, re.I): raise QuotaError("quota exhausted", ra)
-            raise RateLimit("rate limited", ra)
-        if r.status_code in (403, 404): raise ModelUnavailable(f"HTTP {r.status_code} — model not accessible with this key/host")
-        if r.status_code == 413 or re.search(r"context[_ ]length|maximum (number of )?tokens|too long|exceeds the (maximum|limit)", t, re.I): raise ContextExceeded(mask(t[:120]))
-        if r.status_code >= 500: raise Transient(f"HTTP {r.status_code}")
-        raise RuntimeError(f"HTTP {r.status_code}: {mask(t[:160])}")
-
-    async def _gemini(self, m, system, prompt, json_mode, temperature, est) -> str:
-        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "systemInstruction": {"parts": [{"text": system}]},
-                "generationConfig": {"temperature": temperature, **({"responseMimeType": "application/json"} if json_mode else {})}}
-        r = await self.g.post(f"/v1beta/models/{m.model}:generateContent", json=body); self._classify(r)
-        d = r.json(); cands = d.get("candidates") or []
-        if not cands: raise RuntimeError(f"no candidates (feedback: {d.get('promptFeedback')})")
-        text = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", []))
-        if not text.strip(): raise RuntimeError(f"empty response (finishReason={cands[0].get('finishReason')})")
-        return text
-
-    async def _ollama(self, m, system, prompt, json_mode, temperature, est) -> str:
-        body = {"model": m.model, "stream": False, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-                "options": {"temperature": temperature, "num_ctx": min(m.ctx_window, max(4096, est + 2048))}, **({"format": "json"} if json_mode else {})}
-        r = await self.o.post("/api/chat", json=body); self._classify(r)
-        text = r.json().get("message", {}).get("content", "")
-        if not text.strip(): raise RuntimeError("empty response")
-        return text
-
-    async def _paid(self, m, system, prompt, json_mode, temperature, est) -> str:
-        body = {"model": m.model, "temperature": temperature, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-                **({"response_format": {"type": "json_object"}} if json_mode else {})}
-        r = await self.p.post("/chat/completions", json=body); self._classify(r)
-        text = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
-        if not (text or "").strip(): raise RuntimeError("empty response")
-        return text

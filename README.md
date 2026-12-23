@@ -1,22 +1,30 @@
 # ObserveOps AI
 
 Read-only, evidence-driven NOC/DevOps investigation platform. FastAPI backend + Streamlit UI.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
-=======
-Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, GitHub Copilot SDK, optional paid OpenAI-compatible.
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, GitHub Copilot SDK, optional paid OpenAI-compatible.
-=======
-Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+
+Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLM providers: Ollama, Gemini, GitHub Copilot SDK, and optional OpenAI-compatible APIs.
+
+## Technology stack
+| Layer | Technologies used | Purpose |
+|---|---|---|
+| Language | Python | Backend services, Streamlit UI, integrations, and agent workflows. |
+| Frontend | Streamlit | Multi-page NOC console and operational views. |
+| API backend | FastAPI, Uvicorn | REST endpoints and application lifecycle. |
+| Data models and configuration | Pydantic, pydantic-settings | Typed request/response validation and environment-based settings. |
+| Investigation orchestration | Custom Python agent, `asyncio`, optional ARQ worker | Plans and runs read-only integration calls; ARQ moves long investigations to a separate worker when enabled. |
+| LLM routing | Custom `LLMRouter` and task ranker | Provider eligibility, task-aware selection, retries, health tracking, and deterministic fallback. |
+| AI providers | Ollama, Google Gemini, OpenAI-compatible APIs | Optional local and cloud model inference; paid providers remain opt-in. |
+| GitHub Copilot | Official Copilot SDK | Separate paid inference provider; SDK tools are disabled for inference calls. |
+| Integrations | Custom read-only connectors, HTTPX, `boto3`/`botocore` | Collects operational evidence from supported services and cloud APIs. |
+| Correlation | Deterministic Python rules | Links evidence using identifiers, timestamps, and configured service dependencies. |
+| Document storage | SQLite, FTS5 | Stores documents and messages and provides BM25 keyword search. |
+| Semantic retrieval | Qdrant, Ollama or FastEmbed embeddings | Vector search, fused with keyword results and filtered by document access rules. |
+| Embedding fallback | Local lexical hashing | Keeps retrieval available when the selected embedding provider is unavailable; results are marked degraded. |
+| Runtime state and cache | PostgreSQL (optional), Redis/ARQ (optional), in-memory `TTLCache`, JSON/JSONL files | PostgreSQL persists investigation records; Redis keeps queued work; the existing response cache and metrics remain process-local. |
+| Observability | Optional OpenTelemetry SDK, FastAPI instrumentation, OTLP | Exports API and investigation spans to an OTLP collector; query text and integration payloads are not added as span attributes. |
+| Validation and tests | Pydantic, evidence-quality checks, pytest, pytest-asyncio | Validates data and LLM evidence and tests application behavior without live credentials. |
+
+This table describes the implementation in this repository. It uses a custom asyncio-based agent and SQLite/Qdrant. PostgreSQL, Redis/ARQ, and OpenTelemetry are optional operational components; LangGraph and PostgreSQL/pgvector are not used.
 
 ## Run (Windows PowerShell)
 ```powershell
@@ -48,6 +56,35 @@ Invoke-RestMethod -Method Post http://localhost:8000/rag/sync -Headers @{"X-API-
 python scripts\ingest.py --kind rca .\past_rcas
 ```
 
+## AWS profile authentication
+
+For the local AWS CLI profile named `shreyas`, set `AWS_AUTH_METHOD=profile`, `AWS_PROFILE=shreyas`, and `AWS_DEFAULT_REGION` in `.env`. Leave `AWS_ROLE_ARN` empty. The integration uses credentials and role chaining configured by the AWS CLI profile and does not make a separate `AssumeRole` call in profile mode.
+
+Verify the profile outside the app with `aws sts get-caller-identity --profile shreyas`. If that command fails, configure or refresh the profile first (for example, with `aws sso login --profile shreyas` when it uses AWS IAM Identity Center). The profile needs the read-only AWS permissions listed in `.env.example`.
+
+## Durable investigations and tracing (optional)
+
+The default single-process setup above needs no database, Redis, or worker. To keep investigations across API restarts and run them in a separate worker, start the local infrastructure:
+
+```powershell
+docker compose up -d postgres redis jaeger
+```
+
+In `.env`, set `JOB_QUEUE_ENABLED=true`, `DATABASE_URL=postgresql://observeops:observeops-dev-only@localhost:5432/observeops`, and `REDIS_URL=redis://localhost:6379/0`. The Compose password default is for local development only; change it before any shared or production deployment. PostgreSQL stores investigation status, evidence, and reports. Redis uses AOF persistence for queued jobs. The API continues to enforce the request owner's integration permissions in the worker.
+
+Compose binds its ports to localhost and is for local development, not production hardening. Protect the database and its backups: they contain investigation queries, evidence, reports, and access context, but not service API tokens. Configure authentication, TLS, and private networking before shared deployment.
+
+Enable tracing with `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318/v1/traces`. The Jaeger UI is at `http://localhost:16686`. Tracing is off by default; spans include route/job metadata but not raw queries, evidence, or integration request payloads.
+
+Start the API and ARQ worker in separate terminals after activating the project environment:
+
+```powershell
+uvicorn app.main:app_factory --factory --port 8000
+arq app.worker.WorkerSettings
+```
+
+To return to the original in-process behavior, set `JOB_QUEUE_ENABLED=false`. The custom TTL cache and metrics remain process-local; Redis is used for the durable job queue, not as a shared response cache.
+
 ## LLM_MODE
 | Mode | May use | Notes |
 |---|---|---|
@@ -56,19 +93,6 @@ python scripts\ingest.py --kind rca .\past_rcas
 | `free` | Ollama + free-tier cloud | Gemini counts as free only when `GEMINI_TIER=free`. Never paid. |
 | `hybrid` (default) | Ollama + free cloud; paid only if `LLM_ALLOW_PAID=true` | Light tasks → local; heavy reasoning → free cloud; paid is always last. |
 | `auto` | all eligible, ranked per task | Score = capability fit, success rate, latency, cost, quality-failure history. Paid still needs `LLM_ALLOW_PAID=true`. |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-| `paid` | `PAID_LLM_*` models only | Choosing this mode is the explicit permission to spend. |
-
-Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
-
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 | `paid` | Paid-tier Gemini, GitHub Copilot, and `PAID_LLM_*` models | Choosing this mode is the explicit permission to use paid or premium-request models. |
 
 Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
@@ -77,18 +101,6 @@ GitHub Copilot is available through the official Copilot SDK. Set `COPILOT_GITHU
 
 The **Integrations** tab shows a compact status table and provides a service-specific setup form. Admin API keys can test entered values without saving, or save them to the backend `.env` and apply the new settings immediately. Secret fields are write-only in the UI; leaving them blank keeps the saved value. Protect the backend `.env` file as it contains credentials.
 
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
-| `paid` | `PAID_LLM_*` models only | Choosing this mode is the explicit permission to spend. |
-
-Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
-
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 ## Fallback engine
 Errors are classified, not just counted: **auth** (never retried with unchanged credentials; provider blocked until reset), **quota** (never retried; model/provider cooled down for `quota_cooldown`), **rate limit** (waits `Retry-After`/`retryDelay`, bounded), **timeout/5xx** (bounded exponential backoff, then provider circuit breaker after 3 failures), **model unavailable** (demoted), **context exceeded** (next model with a larger window, or the evidence is compressed and retried), **invalid JSON** and **failed validation** (handled by the quality loop below). If nothing works you get the deterministic result plus the routing events — never an empty error.
 
@@ -99,22 +111,8 @@ Errors are classified, not just counted: **auth** (never retried with unchanged 
 `UNKNOWN` (no cross-source correlation / no evidence-backed hypothesis → "Root cause not confirmed with available evidence.") · `POSSIBLE` · `STRONGLY_SUPPORTED` (≥2 independent sources tied together by shared IDs, timing, or dependency order; quality passed; no conflicts) · `CONFIRMED` (strongly supported **and** a person stated the root cause in a Jira comment of this incident). 14-section report as Markdown and standalone HTML (`GET /investigations/{id}/report.html`).
 
 ## Retrieval
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
-=======
 FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. FastEmbed downloads its model from Hugging Face on first use; if outbound access is blocked, use a cached model or switch to Ollama. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. FastEmbed downloads its model from Hugging Face on first use; if outbound access is blocked, use a cached model or switch to Ollama. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
-=======
-FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
+
 Document-level permissions = integration ACL + scope ACL (`project:KEY`, `space:KEY`) + private conversation memory. They are applied to what the *platform* indexed; they are **not** a copy of Jira/Confluence per-issue/page security. Index only what your API-key groups may see.
 
 ## Acceptance tests → automated tests

@@ -249,7 +249,8 @@ class Planner:
         for r in results:
             if r.error: continue
             if r.tool == "aws.cost_spike" and r.rows and r.rows[0].get("Delta", 0) > 0 and "aws" in avail:
-                out.append(Step("aws.cost_drilldown", {"window": p.window or default_window(48, now), "service": r.rows[0]["Service"]}))
+                drill_window = parse_time(r.rows[0]["Date"], now, self.s.tz) if r.rows[0].get("Date") else None
+                out.append(Step("aws.cost_drilldown", {"window": drill_window or p.window or default_window(48, now), "service": r.rows[0]["Service"]}))
             if r.tool == "jira.get_issue":
                 tk = next((e for e in r.evidence if e.kind == "ticket"), None)
                 if not tk or not tk.ts: continue
