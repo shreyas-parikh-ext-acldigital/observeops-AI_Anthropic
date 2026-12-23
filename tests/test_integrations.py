@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
+<<<<<<< HEAD
 import base64
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 import pytest
 from app.integrations.aws import AWS
 from app.integrations.datadog import Datadog
@@ -83,6 +86,7 @@ async def test_jira_issue_and_search(tmp_path):
 
 
 async def test_confluence_and_grafana(tmp_path):
+<<<<<<< HEAD
     t = transport({"/wiki/rest/api/search": {"results": [{"title": "OTA runbook", "url": "/spaces/OPS/pages/1/OTA", "excerpt": "restart @@@hl@@@mapper@@@endhl@@@", "lastModified": "2026-11-01T00:00:00Z"}]}})
     c = Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://jira.example", JIRA_EMAIL="jira@example", JIRA_API_TOKEN="jira-token",
                                CONFLUENCE_BASE_URL="https://x.atlassian.net/wiki", CONFLUENCE_EMAIL="confluence@example", CONFLUENCE_API_TOKEN="confluence-token"),
@@ -90,6 +94,11 @@ async def test_confluence_and_grafana(tmp_path):
     r = await c.call("search", {"query": "ota"}); assert r.rows[0]["Link"] == "https://x.atlassian.net/wiki/spaces/OPS/pages/1/OTA" and "mapper" in r.rows[0]["Excerpt"] and "@@@" not in r.rows[0]["Excerpt"]
     assert base64.b64decode(t.seen[0].headers["authorization"].split()[1]).decode() == "confluence@example:confluence-token"
     assert not Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://jira.example", JIRA_EMAIL="jira@example", JIRA_API_TOKEN="jira-token")).configured()
+=======
+    c = Confluence(mk_settings(tmp_path, JIRA_BASE_URL="https://x.atlassian.net", JIRA_EMAIL="e", JIRA_API_TOKEN="t"),
+                   transport({"/wiki/rest/api/search": {"results": [{"title": "OTA runbook", "url": "/spaces/OPS/pages/1/OTA", "excerpt": "restart @@@hl@@@mapper@@@endhl@@@", "lastModified": "2026-11-01T00:00:00Z"}]}}))
+    r = await c.call("search", {"query": "ota"}); assert r.rows[0]["Link"] == "https://x.atlassian.net/wiki/spaces/OPS/pages/1/OTA" and "mapper" in r.rows[0]["Excerpt"] and "@@@" not in r.rows[0]["Excerpt"]
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
     g = Grafana(mk_settings(tmp_path, GRAFANA_URL="https://g.test", GRAFANA_TOKEN="t"), transport({"/api/alertmanager/grafana/api/v2/alerts": [
         {"labels": {"alertname": "HighLatency", "severity": "critical", "service": "api"}, "annotations": {"summary": "p99 high"}, "startsAt": "2026-12-19T10:00:00Z", "status": {"state": "active"}, "generatorURL": "https://g.test/alerting/1"}]}))
     r = await g.call("alerts", {}); assert r.rows[0]["Alert"] == "HighLatency" and r.evidence[0].severity == "critical"

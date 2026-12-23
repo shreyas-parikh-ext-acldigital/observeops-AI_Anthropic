@@ -169,6 +169,7 @@ def test_api_auth_chat_and_permissions(tmp_path):
         assert c.post("/ingest", json={"kind": "rca", "title": "abc", "body": "x" * 20}, headers={"X-API-Key": "adm"}).status_code == 503   # rag disabled in this fixture
         h = c.get("/health/integrations", headers={"X-API-Key": "adm"}).json(); assert h[0]["ok"] is True
         assert any("datadog.alerts" in t for t in c.get("/tools", headers={"X-API-Key": "adm"}).json()["tools"])
+<<<<<<< HEAD
 
 
 def test_integration_config_requires_admin_and_saves_without_exposing_secrets(tmp_path, monkeypatch):
@@ -202,3 +203,5 @@ def test_integration_test_validates_temporary_settings_without_saving(tmp_path, 
         assert tested.status_code == 200
         assert tested.json()["integration"] == "datadog"
         assert not (tmp_path / ".env").exists()
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8

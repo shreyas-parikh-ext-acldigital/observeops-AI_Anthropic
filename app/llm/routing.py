@@ -46,7 +46,11 @@ PROFILES = {
 
 @dataclass
 class ModelInfo:
+<<<<<<< HEAD
     provider: str              # ollama | gemini | copilot | paid
+=======
+    provider: str              # ollama | gemini | paid
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
     model: str
     billing: str               # local | free | paid
     capability: float          # 0-10 heuristic (see estimate_capability); override per model if you know better
@@ -80,8 +84,11 @@ def build_catalog(settings) -> list[ModelInfo]:
         out.append(ModelInfo("gemini", m, "paid" if settings.gemini_tier == "paid" else "free", c, ctx, 0.0004 if settings.gemini_tier == "paid" else 0.0))
     for m in settings.ollama_model_list():
         c, ctx = estimate_capability("ollama", m); out.append(ModelInfo("ollama", m, "local", c, ctx))
+<<<<<<< HEAD
     for m in settings.copilot_model_list():
         c, ctx = estimate_capability("copilot", m); out.append(ModelInfo("copilot", m, "paid", c, ctx, 0.002))
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
     for m in settings.paid_model_list():
         c, ctx = estimate_capability("paid", m); out.append(ModelInfo("paid", m, "paid", c, ctx, 0.002))
     return out

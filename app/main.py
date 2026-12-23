@@ -1,4 +1,5 @@
 from __future__ import annotations
+<<<<<<< HEAD
 import asyncio, json, uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -6,11 +7,22 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, SecretStr
 from dotenv import set_key
+=======
+import asyncio, uuid
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 
 from app.agent import Agent
 from app.cache import TTLCache
 from app.config import Settings, get_settings
+<<<<<<< HEAD
 from app.integrations.registry import ALL, Registry
+=======
+from app.integrations.registry import Registry
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 from app.investigations import InvestigationStore
 from app.metrics import Metrics
 from app.llm.router import LLMRouter
@@ -52,6 +64,7 @@ class SyncRequest(BaseModel):
     limit: int = Field(50, ge=1, le=200)
 
 
+<<<<<<< HEAD
 class IntegrationConfigRequest(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
 
@@ -121,6 +134,8 @@ def _integration_settings(settings: Settings, name: str, values: dict[str, str])
     return settings.model_copy(update=updates), saved
 
 
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 def build_rag(settings: Settings) -> HybridRAG | None:
     if not settings.rag_enabled: return None
     from pathlib import Path
@@ -163,6 +178,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         res = await request.app.state.registry.validate_all()
         return [r for r in res if p.allows(r["integration"])]
 
+<<<<<<< HEAD
     @app.post("/integrations/{name}/test")
     async def test_integration(name: str, body: IntegrationConfigRequest, request: Request,
                                p: Principal = Depends(current_principal)):
@@ -199,6 +215,8 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         await old.aclose()
         return {"integration": name, "configured": new.configured(), "saved_fields": sorted(saved)}
 
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
     @app.get("/health/llm")
     async def health_llm(request: Request, refresh: bool = False, p: Principal = Depends(current_principal)):
         if refresh: await request.app.state.llm.verify()

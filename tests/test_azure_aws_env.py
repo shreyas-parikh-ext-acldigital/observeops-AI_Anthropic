@@ -29,6 +29,7 @@ def test_aws_passes_dotenv_credentials_to_boto3_without_os_environ(tmp_path, mon
     assert creds.access_key == "AKIAFROMDOTENV12345" and creds.secret_key == "abc123secret"
 
 
+<<<<<<< HEAD
 def test_aws_profile_auth_uses_named_profile_not_static_keys(tmp_path, monkeypatch):
     import boto3
 
@@ -56,6 +57,8 @@ def test_empty_aws_role_arn_with_comment_does_not_enable_assume_role(tmp_path):
     assert settings.aws_auth_method == "profile" and not settings.aws_role_arn
 
 
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 def az(tmp_path, routes, **kw):
     t = transport({**TOKEN, **routes}); return Azure(mk_settings(tmp_path, **{**AZ, **kw}), t), t
 

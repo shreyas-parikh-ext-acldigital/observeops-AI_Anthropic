@@ -2,7 +2,10 @@ from __future__ import annotations
 import asyncio, hashlib, json, re, time
 from collections import deque
 from dataclasses import dataclass, field
+<<<<<<< HEAD
 from pathlib import Path
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 import httpx
 from app.llm.routing import Mode, ModelInfo, ModelStats, PROFILES, Task, build_catalog, rank
 from app.security import mask, redact_for_cloud
@@ -84,14 +87,22 @@ def _retry_after(r: httpx.Response) -> float | None:
 
 class LLMRouter:
     """Mode-aware, task-aware, health-aware routing with a classified fallback engine.
+<<<<<<< HEAD
     Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), copilot, paid (any OpenAI-compatible API)."""
+=======
+    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
 
     def __init__(self, settings, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep, clock=time.monotonic):
         self.s, self._sleep, self._now = settings, sleep, clock
         self.mode = Mode.parse(settings.llm_mode)
         self.catalog: list[ModelInfo] = build_catalog(settings)
         self.stats: dict[tuple, ModelStats] = {m.key: ModelStats() for m in self.catalog}
+<<<<<<< HEAD
         self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "copilot", "paid")}
+=======
+        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
         self.state: dict[tuple[str, str], ModelState] = {}
         for m in self.catalog:
             ok = self._configured(m.provider)
@@ -102,6 +113,7 @@ class LLMRouter:
         self.o = httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, transport=transport)
         self.p = httpx.AsyncClient(base_url=(settings.paid_base_url or "http://paid.invalid").rstrip("/"), timeout=settings.llm_timeout, transport=transport,
                                    headers={"Authorization": f"Bearer {settings.paid_api_key.get_secret_value()}"} if settings.paid_api_key else {})
+<<<<<<< HEAD
         self._copilot_runtime = None
         self._copilot_lock = asyncio.Lock()
         self.last_verify: dict = {}
@@ -116,13 +128,28 @@ class LLMRouter:
 
     def _fp(self, provider: str) -> str:
         secret = {"gemini": self.s.gemini_api_key, "copilot": self.s.copilot_github_token, "paid": self.s.paid_api_key}.get(provider)
+=======
+        self.last_verify: dict = {}
+
+    async def aclose(self): await asyncio.gather(self.g.aclose(), self.o.aclose(), self.p.aclose())
+
+    def _configured(self, provider: str) -> bool:
+        return {"gemini": bool(self.s.gemini_api_key), "ollama": True, "paid": bool(self.s.paid_api_key and self.s.paid_base_url)}[provider]
+
+    def _fp(self, provider: str) -> str:
+        secret = {"gemini": self.s.gemini_api_key, "paid": self.s.paid_api_key}.get(provider)
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
         return hashlib.sha256((secret.get_secret_value() if secret else "").encode()).hexdigest()[:12]
 
     # ------------------------------------------------------------------ verification / health
     async def verify(self) -> dict:
         rep = {"mode": self.mode.value, "gemini": {"configured": bool(self.s.gemini_api_key), "tier": self.s.gemini_tier, "models": {}},
+<<<<<<< HEAD
                "ollama": {"reachable": False, "models": {}}, "copilot": {"configured": self._configured("copilot"), "models": {}},
                "paid": {"configured": self._configured("paid"), "models": {}}}
+=======
+               "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
         if self.s.gemini_api_key:
             try:
                 names, tok = set(), None
@@ -153,6 +180,7 @@ class LLMRouter:
             for m in self.s.ollama_model_list(): self.state[("ollama", m)].available = False; self.state[("ollama", m)].reason = "Ollama unreachable"
         for m in self.s.paid_model_list():
             rep["paid"]["models"][m] = {"available": self._configured("paid"), "reason": "" if self._configured("paid") else "PAID_LLM_BASE_URL/PAID_LLM_API_KEY not set"}
+<<<<<<< HEAD
         if self._configured("copilot"):
             try:
                 available = {m.id for m in await (await self._get_copilot_runtime()).list_models()}
@@ -172,6 +200,8 @@ class LLMRouter:
         else:
             for m in self.s.copilot_model_list():
                 rep["copilot"]["models"][m] = {"available": False, "reason": "COPILOT_GITHUB_TOKEN not set"}
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
         self.last_verify = rep
         return rep
 
@@ -256,7 +286,11 @@ class LLMRouter:
         name = f"{m.provider}:{m.model}"
         for n in range(self.s.llm_retries + 1):
             try:
+<<<<<<< HEAD
                 text = await {"gemini": self._gemini, "ollama": self._ollama, "copilot": self._copilot, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
+=======
+                text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
                 ms = (time.perf_counter() - t0) * 1000
                 st.fails = ps.fails = 0; stats.record(True, ms)
                 self._event(route, name, "ok", f"{ms:.0f} ms")
@@ -301,6 +335,7 @@ class LLMRouter:
         if (provider, model) in self.stats and not ok: self.stats[(provider, model)].quality_fail += 1
 
     # ------------------------------------------------------------------ providers
+<<<<<<< HEAD
     async def _get_copilot_runtime(self):
         if self._copilot_runtime is not None: return self._copilot_runtime
         async with self._copilot_lock:
@@ -348,6 +383,8 @@ class LLMRouter:
         finally:
             if session is not None: await session.disconnect()
 
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
     @staticmethod
     def _classify(r: httpx.Response):
         if r.status_code < 400: return
