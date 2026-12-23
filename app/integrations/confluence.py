@@ -10,8 +10,19 @@ class Confluence(Integration):
     def _base(self):
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+        b = (self.s.confluence_base_url or "").rstrip("/")
+        return b if b.endswith("/wiki") else b + "/wiki"
+    def configured(self):
+        return bool(self.s.confluence_base_url and self.s.confluence_email and self.s.confluence_api_token)
+    def _http(self):
+        if not hasattr(self, "_h"):
+            self._h = ReadOnlyHTTP(self._base(), auth=(self.s.confluence_email, self.s.confluence_api_token.get_secret_value()), headers={"Accept": "application/json"},
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         b = (self.s.confluence_base_url or self.s.jira_base_url or "").rstrip("/")
         return b if b.endswith("/wiki") else b + "/wiki"
     def configured(self):
@@ -20,6 +31,7 @@ class Confluence(Integration):
         if not hasattr(self, "_h"):
             tok = (self.s.confluence_api_token or self.s.jira_api_token).get_secret_value()
             self._h = ReadOnlyHTTP(self._base(), auth=(self.s.confluence_email or self.s.jira_email, tok), headers={"Accept": "application/json"},
+<<<<<<< HEAD
 <<<<<<< HEAD
 =======
         b = (self.s.confluence_base_url or "").rstrip("/")
@@ -32,6 +44,9 @@ class Confluence(Integration):
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
                                    timeout=self.s.http_timeout, retries=self.s.http_retries, transport=self.transport)
         return self._h
     async def aclose(self):

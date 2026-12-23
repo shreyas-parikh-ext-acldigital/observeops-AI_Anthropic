@@ -3,6 +3,7 @@
 Read-only, evidence-driven NOC/DevOps investigation platform. FastAPI backend + Streamlit UI.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
 =======
 Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, GitHub Copilot SDK, optional paid OpenAI-compatible.
@@ -10,6 +11,12 @@ Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, K
 =======
 Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, GitHub Copilot SDK, optional paid OpenAI-compatible.
+=======
+Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLMs: Ollama, Gemini, optional paid OpenAI-compatible.
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
 ## Run (Windows PowerShell)
 ```powershell
@@ -51,6 +58,7 @@ python scripts\ingest.py --kind rca .\past_rcas
 | `auto` | all eligible, ranked per task | Score = capability fit, success rate, latency, cost, quality-failure history. Paid still needs `LLM_ALLOW_PAID=true`. |
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 | `paid` | `PAID_LLM_*` models only | Choosing this mode is the explicit permission to spend. |
@@ -59,6 +67,8 @@ Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing
 
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 | `paid` | Paid-tier Gemini, GitHub Copilot, and `PAID_LLM_*` models | Choosing this mode is the explicit permission to use paid or premium-request models. |
 
 Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
@@ -67,9 +77,18 @@ GitHub Copilot is available through the official Copilot SDK. Set `COPILOT_GITHU
 
 The **Integrations** tab shows a compact status table and provides a service-specific setup form. Admin API keys can test entered values without saving, or save them to the backend `.env` and apply the new settings immediately. Secret fields are write-only in the UI; leaving them blank keeps the saved value. Protect the backend `.env` file as it contains credentials.
 
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+| `paid` | `PAID_LLM_*` models only | Choosing this mode is the explicit permission to spend. |
+
+Eligibility is a hard filter applied before scoring. **Tasks** (`app/llm/routing.py`): lookup (never an LLM), classify, summarize, follow-up, RAG synthesis, agent tool-calls, investigate, RCA, judge. Each has a minimum capability and a "cheap-first" or "strongest-first" preference. Capability is a documented heuristic (parameter count for local models, tier names for cloud), not a benchmark; override by editing `estimate_capability`.
+
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 ## Fallback engine
 Errors are classified, not just counted: **auth** (never retried with unchanged credentials; provider blocked until reset), **quota** (never retried; model/provider cooled down for `quota_cooldown`), **rate limit** (waits `Retry-After`/`retryDelay`, bounded), **timeout/5xx** (bounded exponential backoff, then provider circuit breaker after 3 failures), **model unavailable** (demoted), **context exceeded** (next model with a larger window, or the evidence is compressed and retried), **invalid JSON** and **failed validation** (handled by the quality loop below). If nothing works you get the deterministic result plus the routing events — never an empty error.
 
@@ -82,6 +101,7 @@ Errors are classified, not just counted: **auth** (never retried with unchanged 
 ## Retrieval
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
 =======
 FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. FastEmbed downloads its model from Hugging Face on first use; if outbound access is blocked, use a cached model or switch to Ollama. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
@@ -89,6 +109,12 @@ FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional
 =======
 FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. FastEmbed downloads its model from Hugging Face on first use; if outbound access is blocked, use a cached model or switch to Ollama. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
+=======
+FTS5/BM25 + Qdrant vectors → RRF → document-level access filter → optional metadata filters → deterministic reranker. One Qdrant collection per embedding fingerprint (`provider:model@version:dim`), tracked per document, so switching `EMBED_PROVIDER` backfills a new collection and never mixes vectors. Unchanged documents are not re-embedded. `POST /rag/sync` (admin) incrementally pulls resolved Jira incidents + comments and Confluence runbooks/RCAs.
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 Document-level permissions = integration ACL + scope ACL (`project:KEY`, `space:KEY`) + private conversation memory. They are applied to what the *platform* indexed; they are **not** a copy of Jira/Confluence per-issue/page security. Index only what your API-key groups may see.
 
 ## Acceptance tests → automated tests

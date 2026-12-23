@@ -4,6 +4,7 @@ import json
 from functools import lru_cache
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 from typing import Optional
 =======
 from typing import Literal, Optional
@@ -11,6 +12,12 @@ from typing import Literal, Optional
 =======
 from typing import Optional
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+from typing import Literal, Optional
+=======
+from typing import Optional
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -55,6 +62,7 @@ class Settings(BaseSettings):
     twilio_auth_token: Optional[SecretStr] = Field(None, validation_alias="TWILIO_AUTH_TOKEN")
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
     # --- aws (boto3 default credential chain; set region to enable) ---
@@ -64,14 +72,26 @@ class Settings(BaseSettings):
     aws_profile: Optional[str] = Field(None, validation_alias="AWS_PROFILE")
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     # --- aws (boto3 credentials; set region to enable) ---
     aws_region: Optional[str] = Field(None, validation_alias=AliasChoices("AWS_REGION", "AWS_DEFAULT_REGION"))
     aws_auth_method: Literal["auto", "profile", "keys", "default"] = Field("auto", validation_alias="AWS_AUTH_METHOD")
     aws_profile: Optional[str] = Field(None, validation_alias="AWS_PROFILE")
     # Explicit credentials are read from .env and passed to boto3 directly (a .env file does NOT populate os.environ).
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+    # --- aws (boto3 default credential chain; set region to enable) ---
+    aws_region: Optional[str] = Field(None, validation_alias=AliasChoices("AWS_REGION", "AWS_DEFAULT_REGION"))
+    # Explicit credentials are read from .env and passed to boto3 directly (a .env file does NOT populate os.environ).
+    # Precedence: AWS_PROFILE > access keys > boto3 default chain (instance/task role, SSO...). AWS_ROLE_ARN assumes a read-only role on top.
+    aws_profile: Optional[str] = Field(None, validation_alias="AWS_PROFILE")
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     aws_access_key_id: Optional[str] = Field(None, validation_alias="AWS_ACCESS_KEY_ID")
     aws_secret_access_key: Optional[SecretStr] = Field(None, validation_alias="AWS_SECRET_ACCESS_KEY")
     aws_session_token: Optional[SecretStr] = Field(None, validation_alias="AWS_SESSION_TOKEN")
@@ -98,12 +118,19 @@ class Settings(BaseSettings):
     ollama_models: str = "qwen2.5:3b,qwen2.5:7b,llama3.1:8b"
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
     copilot_github_token: Optional[SecretStr] = Field(None, validation_alias="COPILOT_GITHUB_TOKEN")
     copilot_models: str = Field("gpt-4.1", validation_alias="COPILOT_MODELS")
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+    copilot_github_token: Optional[SecretStr] = Field(None, validation_alias="COPILOT_GITHUB_TOKEN")
+    copilot_models: str = Field("gpt-4.1", validation_alias="COPILOT_MODELS")
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     # Smart routing. hybrid|auto|paid|free|local|builtin  (see README "LLM_MODE")
     llm_mode: str = Field("hybrid", validation_alias=AliasChoices("LLM_MODE", "OBSERVEOPS_LLM_MODE"))
     allow_paid: bool = Field(False, validation_alias="LLM_ALLOW_PAID")            # hybrid/auto may use paid models only if true; mode=paid implies it
@@ -164,6 +191,7 @@ class Settings(BaseSettings):
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
     def copilot_model_list(self) -> list[str]:
         return _csv(self.copilot_models)
@@ -171,6 +199,13 @@ class Settings(BaseSettings):
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+    def copilot_model_list(self) -> list[str]:
+        return _csv(self.copilot_models)
+
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
 @lru_cache
 def get_settings() -> Settings:

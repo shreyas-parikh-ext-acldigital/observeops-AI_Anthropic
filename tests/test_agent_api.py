@@ -171,7 +171,10 @@ def test_api_auth_chat_and_permissions(tmp_path):
         assert any("datadog.alerts" in t for t in c.get("/tools", headers={"X-API-Key": "adm"}).json()["tools"])
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
 
 def test_integration_config_requires_admin_and_saves_without_exposing_secrets(tmp_path, monkeypatch):
@@ -205,6 +208,11 @@ def test_integration_test_validates_temporary_settings_without_saving(tmp_path, 
         assert tested.status_code == 200
         assert tested.json()["integration"] == "datadog"
         assert not (tmp_path / ".env").exists()
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df

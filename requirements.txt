@@ -5,10 +5,13 @@ pydantic>=2.7
 pydantic-settings>=2.3
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 qdrant-client>=1.10
 fastembed>=0.3
 boto3>=1.34
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 python-dotenv>=1.2.2
 qdrant-client>=1.10
 fastembed>=0.3
@@ -16,12 +19,19 @@ huggingface-hub>=1.0,<2.0
 boto3>=1.34
 botocore[crt]>=1.34
 microsoft-copilot-sdk>=2.0.16,<3
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 =======
 qdrant-client>=1.10
 fastembed>=0.3
 boto3>=1.34
+<<<<<<< HEAD
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 pymongo>=4.7
 kubernetes>=29.0
 streamlit>=1.36

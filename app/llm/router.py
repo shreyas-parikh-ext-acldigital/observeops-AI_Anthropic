@@ -4,11 +4,17 @@ from collections import deque
 from dataclasses import dataclass, field
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 from pathlib import Path
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+from pathlib import Path
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 import httpx
 from app.llm.routing import Mode, ModelInfo, ModelStats, PROFILES, Task, build_catalog, rank
 from app.security import mask, redact_for_cloud
@@ -92,6 +98,7 @@ class LLMRouter:
     """Mode-aware, task-aware, health-aware routing with a classified fallback engine.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
 =======
     Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), copilot, paid (any OpenAI-compatible API)."""
@@ -99,12 +106,19 @@ class LLMRouter:
 =======
     Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), copilot, paid (any OpenAI-compatible API)."""
+=======
+    Providers: ollama (local), gemini (free or paid tier per GEMINI_TIER), paid (any OpenAI-compatible API)."""
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
     def __init__(self, settings, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep, clock=time.monotonic):
         self.s, self._sleep, self._now = settings, sleep, clock
         self.mode = Mode.parse(settings.llm_mode)
         self.catalog: list[ModelInfo] = build_catalog(settings)
         self.stats: dict[tuple, ModelStats] = {m.key: ModelStats() for m in self.catalog}
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
         self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
@@ -114,6 +128,12 @@ class LLMRouter:
 =======
         self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "copilot", "paid")}
+=======
+        self.prov: dict[str, ProviderState] = {p: ProviderState() for p in ("gemini", "ollama", "paid")}
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         self.state: dict[tuple[str, str], ModelState] = {}
         for m in self.catalog:
             ok = self._configured(m.provider)
@@ -124,6 +144,7 @@ class LLMRouter:
         self.o = httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, transport=transport)
         self.p = httpx.AsyncClient(base_url=(settings.paid_base_url or "http://paid.invalid").rstrip("/"), timeout=settings.llm_timeout, transport=transport,
                                    headers={"Authorization": f"Bearer {settings.paid_api_key.get_secret_value()}"} if settings.paid_api_key else {})
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -139,6 +160,8 @@ class LLMRouter:
         secret = {"gemini": self.s.gemini_api_key, "paid": self.s.paid_api_key}.get(provider)
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         self._copilot_runtime = None
         self._copilot_lock = asyncio.Lock()
         self.last_verify: dict = {}
@@ -153,14 +176,29 @@ class LLMRouter:
 
     def _fp(self, provider: str) -> str:
         secret = {"gemini": self.s.gemini_api_key, "copilot": self.s.copilot_github_token, "paid": self.s.paid_api_key}.get(provider)
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+        self.last_verify: dict = {}
+
+    async def aclose(self): await asyncio.gather(self.g.aclose(), self.o.aclose(), self.p.aclose())
+
+    def _configured(self, provider: str) -> bool:
+        return {"gemini": bool(self.s.gemini_api_key), "ollama": True, "paid": bool(self.s.paid_api_key and self.s.paid_base_url)}[provider]
+
+    def _fp(self, provider: str) -> str:
+        secret = {"gemini": self.s.gemini_api_key, "paid": self.s.paid_api_key}.get(provider)
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         return hashlib.sha256((secret.get_secret_value() if secret else "").encode()).hexdigest()[:12]
 
     # ------------------------------------------------------------------ verification / health
     async def verify(self) -> dict:
         rep = {"mode": self.mode.value, "gemini": {"configured": bool(self.s.gemini_api_key), "tier": self.s.gemini_tier, "models": {}},
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
                "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
@@ -171,6 +209,13 @@ class LLMRouter:
 =======
                "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+               "ollama": {"reachable": False, "models": {}}, "copilot": {"configured": self._configured("copilot"), "models": {}},
+               "paid": {"configured": self._configured("paid"), "models": {}}}
+=======
+               "ollama": {"reachable": False, "models": {}}, "paid": {"configured": self._configured("paid"), "models": {}}}
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         if self.s.gemini_api_key:
             try:
                 names, tok = set(), None
@@ -203,7 +248,10 @@ class LLMRouter:
             rep["paid"]["models"][m] = {"available": self._configured("paid"), "reason": "" if self._configured("paid") else "PAID_LLM_BASE_URL/PAID_LLM_API_KEY not set"}
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         if self._configured("copilot"):
             try:
                 available = {m.id for m in await (await self._get_copilot_runtime()).list_models()}
@@ -223,9 +271,14 @@ class LLMRouter:
         else:
             for m in self.s.copilot_model_list():
                 rep["copilot"]["models"][m] = {"available": False, "reason": "COPILOT_GITHUB_TOKEN not set"}
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
         self.last_verify = rep
         return rep
 
@@ -312,6 +365,7 @@ class LLMRouter:
             try:
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
                 text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
 =======
                 text = await {"gemini": self._gemini, "ollama": self._ollama, "copilot": self._copilot, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
@@ -319,6 +373,12 @@ class LLMRouter:
 =======
                 text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+                text = await {"gemini": self._gemini, "ollama": self._ollama, "copilot": self._copilot, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
+=======
+                text = await {"gemini": self._gemini, "ollama": self._ollama, "paid": self._paid}[m.provider](m, system, prompt, json_mode, temperature, est)
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
                 ms = (time.perf_counter() - t0) * 1000
                 st.fails = ps.fails = 0; stats.record(True, ms)
                 self._event(route, name, "ok", f"{ms:.0f} ms")
@@ -365,7 +425,10 @@ class LLMRouter:
     # ------------------------------------------------------------------ providers
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     async def _get_copilot_runtime(self):
         if self._copilot_runtime is not None: return self._copilot_runtime
         async with self._copilot_lock:
@@ -413,9 +476,14 @@ class LLMRouter:
         finally:
             if session is not None: await session.disconnect()
 
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     @staticmethod
     def _classify(r: httpx.Response):
         if r.status_code < 400: return

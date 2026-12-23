@@ -1,6 +1,7 @@
 from __future__ import annotations
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 import asyncio, uuid
@@ -10,6 +11,8 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 import asyncio, json, uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -17,13 +20,24 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, SecretStr
 from dotenv import set_key
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+import asyncio, uuid
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
 from app.agent import Agent
 from app.cache import TTLCache
 from app.config import Settings, get_settings
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 from app.integrations.registry import Registry
@@ -33,6 +47,12 @@ from app.integrations.registry import ALL, Registry
 =======
 from app.integrations.registry import Registry
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+from app.integrations.registry import ALL, Registry
+=======
+from app.integrations.registry import Registry
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 from app.investigations import InvestigationStore
 from app.metrics import Metrics
 from app.llm.router import LLMRouter
@@ -76,7 +96,10 @@ class SyncRequest(BaseModel):
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 class IntegrationConfigRequest(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
 
@@ -146,9 +169,14 @@ def _integration_settings(settings: Settings, name: str, values: dict[str, str])
     return settings.model_copy(update=updates), saved
 
 
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 def build_rag(settings: Settings) -> HybridRAG | None:
     if not settings.rag_enabled: return None
     from pathlib import Path
@@ -193,7 +221,10 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     @app.post("/integrations/{name}/test")
     async def test_integration(name: str, body: IntegrationConfigRequest, request: Request,
                                p: Principal = Depends(current_principal)):
@@ -230,9 +261,14 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         await old.aclose()
         return {"integration": name, "configured": new.configured(), "saved_fields": sorted(saved)}
 
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
     @app.get("/health/llm")
     async def health_llm(request: Request, refresh: bool = False, p: Principal = Depends(current_principal)):
         if refresh: await request.app.state.llm.verify()

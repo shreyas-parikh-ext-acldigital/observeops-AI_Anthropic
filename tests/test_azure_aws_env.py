@@ -31,7 +31,10 @@ def test_aws_passes_dotenv_credentials_to_boto3_without_os_environ(tmp_path, mon
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 def test_aws_profile_auth_uses_named_profile_not_static_keys(tmp_path, monkeypatch):
     import boto3
 
@@ -59,9 +62,14 @@ def test_empty_aws_role_arn_with_comment_does_not_enable_assume_role(tmp_path):
     assert settings.aws_auth_method == "profile" and not settings.aws_role_arn
 
 
+<<<<<<< HEAD
 >>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
 =======
 >>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
+=======
+=======
+>>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
+>>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 def az(tmp_path, routes, **kw):
     t = transport({**TOKEN, **routes}); return Azure(mk_settings(tmp_path, **{**AZ, **kw}), t), t
 
