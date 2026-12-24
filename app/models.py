@@ -31,13 +31,16 @@ class Evidence:
     resource_id: Optional[str] = None
     raw_reference: Optional[str] = None                      # "<tool>#<n>": which tool call produced it
     collection_time: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    query_parameters: dict[str, Any] = field(default_factory=dict)
+    collection_status: str = "success"
 
     def to_schema(self) -> dict:
         """Normalised evidence record (the cross-tool schema shown in the UI/API/RCA)."""
         return {"evidence_id": self.id, "source": self.source, "service": self.service, "environment": self.environment, "resource_id": self.resource_id,
                 "timestamp_utc": self.ts.astimezone(timezone.utc).isoformat() if self.ts else None, "observation": self.message, "severity": self.severity,
                 "trace_id": self.ids.get("trace_id"), "request_id": self.ids.get("request_id"), "source_url": self.url,
-                "raw_reference": self.raw_reference, "collection_time": self.collection_time.isoformat(), "kind": self.kind}
+                "raw_reference": self.raw_reference, "collection_time": self.collection_time.isoformat(), "kind": self.kind,
+                "query_parameters": self.query_parameters, "collection_status": self.collection_status}
 
     def is_error_like(self) -> bool:
         return self.severity in ("error", "critical") or self.kind in ("alert", "metric_anomaly") and self.severity != "info"
@@ -55,6 +58,8 @@ class ToolResult:
     cached: bool = False
     error: Optional[str] = None
     truncated: bool = False
+    query_parameters: dict[str, Any] = field(default_factory=dict)
+    collection_status: str = "success"
 
 
 @dataclass

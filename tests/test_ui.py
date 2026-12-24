@@ -34,12 +34,6 @@ def test_ui_survives_unreachable_backend(monkeypatch):
     monkeypatch.setattr(httpx, "request", boom)
     at = AppTest.from_file(UI, default_timeout=30).run()
     assert not at.exception and any("unreachable" in w.value.lower() for w in at.sidebar.warning)
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df
 
 
 def test_integration_form_switches_services_and_shows_save_and_test(monkeypatch):
@@ -57,11 +51,3 @@ def test_integration_form_switches_services_and_shows_save_and_test(monkeypatch)
     assert at.selectbox(key="integration_aws_aws_auth_method").value == "profile"
     assert {item.label for item in at.text_input} >= {"Profile name", "Default region", "Secret access key"}
     assert {item.label for item in at.form_submit_button} == {"Save integration", "Test connection"}
-<<<<<<< HEAD
->>>>>>> ef839b9 (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
->>>>>>> 6ee5cfe (Initial ObserveOps project Enthropic ( Smart NLP + Agentic AI))
-=======
-=======
->>>>>>> 6ee5cfe8f9d8d9fe49535d58ae10a67eef5a13a8
->>>>>>> b4d2cd434137cf1b75e1d1585637570b1c8aa7df

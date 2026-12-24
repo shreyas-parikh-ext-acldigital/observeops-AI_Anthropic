@@ -2,11 +2,9 @@
 
 Read-only, evidence-driven NOC/DevOps investigation platform. FastAPI backend + Streamlit UI.
 
-<<<<<<< HEAD
-Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLM providers: Ollama, Gemini, GitHub Copilot SDK, and optional OpenAI-compatible APIs.
-=======
+See [docs/architecture.md](docs/architecture.md) for the cross-repository architecture inventory, compatibility contract, implementation roadmap, and diagram.
+
 **Integrations:** Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, Kubernetes. LLM providers: Ollama, Gemini, GitHub Copilot SDK, and optional OpenAI-compatible APIs.
->>>>>>> 6f769c2e7a04c2142ca979e785938c23f27c5b44
 
 ## Technology stack
 | Layer | Technologies used | Purpose |
@@ -15,11 +13,7 @@ Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, K
 | Frontend | Streamlit | Multi-page NOC console and operational views. |
 | API backend | FastAPI, Uvicorn | REST endpoints and application lifecycle. |
 | Data models and configuration | Pydantic, pydantic-settings | Typed request/response validation and environment-based settings. |
-<<<<<<< HEAD
 | Investigation orchestration | Custom Python agent, `asyncio`, optional ARQ worker | Plans and runs read-only integration calls; ARQ moves long investigations to a separate worker when enabled. |
-=======
-| Investigation orchestration | Custom Python agent, `asyncio` | Plans and runs read-only integration calls and investigation workflows. |
->>>>>>> 6f769c2e7a04c2142ca979e785938c23f27c5b44
 | LLM routing | Custom `LLMRouter` and task ranker | Provider eligibility, task-aware selection, retries, health tracking, and deterministic fallback. |
 | AI providers | Ollama, Google Gemini, OpenAI-compatible APIs | Optional local and cloud model inference; paid providers remain opt-in. |
 | GitHub Copilot | Official Copilot SDK | Separate paid inference provider; SDK tools are disabled for inference calls. |
@@ -28,18 +22,11 @@ Integrations: Datadog, AWS, Azure, Jira, Confluence, Grafana, Twilio, MongoDB, K
 | Document storage | SQLite, FTS5 | Stores documents and messages and provides BM25 keyword search. |
 | Semantic retrieval | Qdrant, Ollama or FastEmbed embeddings | Vector search, fused with keyword results and filtered by document access rules. |
 | Embedding fallback | Local lexical hashing | Keeps retrieval available when the selected embedding provider is unavailable; results are marked degraded. |
-<<<<<<< HEAD
 | Runtime state and cache | PostgreSQL (optional), Redis/ARQ (optional), in-memory `TTLCache`, JSON/JSONL files | PostgreSQL persists investigation records; Redis keeps queued work; the existing response cache and metrics remain process-local. |
 | Observability | Optional OpenTelemetry SDK, FastAPI instrumentation, OTLP | Exports API and investigation spans to an OTLP collector; query text and integration payloads are not added as span attributes. |
 | Validation and tests | Pydantic, evidence-quality checks, pytest, pytest-asyncio | Validates data and LLM evidence and tests application behavior without live credentials. |
 
 This table describes the implementation in this repository. It uses a custom asyncio-based agent and SQLite/Qdrant. PostgreSQL, Redis/ARQ, and OpenTelemetry are optional operational components; LangGraph and PostgreSQL/pgvector are not used.
-=======
-| Runtime state and cache | In-memory stores, custom `TTLCache`, JSON/JSONL files | Caches integration responses and keeps investigation state, reports, and audit records. |
-| Validation and tests | Pydantic, evidence-quality checks, pytest, pytest-asyncio | Validates data and LLM evidence and tests application behavior without live credentials. |
-
-This table describes the implementation in this repository. It uses a custom asyncio-based agent and SQLite/Qdrant; LangGraph, PostgreSQL/pgvector, Redis, and OpenTelemetry are not currently part of the stack.
->>>>>>> 6f769c2e7a04c2142ca979e785938c23f27c5b44
 
 ## Run (Windows PowerShell)
 ```powershell
@@ -70,6 +57,10 @@ $env:EMBED_PROVIDER = "ollama"
 Invoke-RestMethod -Method Post http://localhost:8000/rag/sync -Headers @{"X-API-Key"="change-me-long-random-string"} -ContentType "application/json" -Body '{"sources":["jira","confluence"],"limit":50}'
 python scripts\ingest.py --kind rca .\past_rcas
 ```
+
+## Versioned compatibility API
+
+`POST /api/v1/chat` accepts `{"query":"..."}` and `GET /api/v1/integrations` returns implemented connector capabilities. These additive endpoints use the same API-key authentication as the other backend endpoints. Existing `/chat` and `/investigate` request and response formats remain unchanged.
 
 ## AWS profile authentication
 

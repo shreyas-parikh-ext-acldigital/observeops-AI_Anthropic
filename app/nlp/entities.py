@@ -14,6 +14,7 @@ INTEGRATION_ALIASES = {
     "confluence": ["confluence", "wiki", "runbook", "runbooks", "playbook", "knowledge base"],
 }
 _TICKET = re.compile(r"\b([A-Za-z][A-Za-z0-9]{1,9}-\d{1,7})\b")
+_AWS_ARN = re.compile(r"\barn:[A-Za-z0-9-]+:[^\s,;]+", re.I)
 _NOT_TICKET = {"UTF-8", "ISO-8601", "GPT-4", "P1-1"}
 _PRIORITY = re.compile(r"\b(?:P|SEV|SEVERITY\s*)([1-5])\b|\bpriority\s*([1-5])\b", re.I)
 _UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
@@ -39,7 +40,8 @@ class Entities:
 
 def extract_entities(text: str, known_services: list[str] | None = None) -> Entities:
     e, low = Entities(), text.lower()
-    for m in _TICKET.findall(text):
+    ticket_text = _AWS_ARN.sub(" ", text)
+    for m in _TICKET.findall(ticket_text):
         k = m.upper()
         if k not in _NOT_TICKET and not re.fullmatch(r"P[1-5]-\d+", k) and k not in e.tickets:
             e.tickets.append(k)

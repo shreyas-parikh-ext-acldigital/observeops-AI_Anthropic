@@ -55,20 +55,22 @@ class AWS(Integration):
                 and (self._role_creds is None or self._role_exp - time.time() < 300)):
             await self._run(self._session)
 
-    def _c(self, svc):
+    def _c(self, svc, region_name: str | None = None):
+        region = region_name or ("us-east-1" if svc == "ce" else self.s.aws_region)
+        key = (svc, region)
         cache = self.__dict__.setdefault("_clients", {})
-        if svc not in cache:
+        if key not in cache:
             if self.transport:                      # test hook: callable(service_name) -> fake client
-                cache[svc] = self.transport(svc)
+                cache[key] = self.transport(svc)
             else:
                 try:
                     from botocore.config import Config
                     sess = self._session()
                 except ImportError as e:
                     raise IntegrationError("boto3 is not installed") from e
-                cache[svc] = sess.client(svc, region_name="us-east-1" if svc == "ce" else self.s.aws_region,
+                cache[key] = sess.client(svc, region_name=region,
                                          config=Config(retries={"max_attempts": 3, "mode": "standard"}, read_timeout=int(self.s.http_timeout), connect_timeout=5))
-        return cache[svc]
+        return cache[key]
 
     async def call(self, tool, args):
         await self._prep()
@@ -239,10 +241,26 @@ class AWS(Integration):
         return ToolResult("aws.cw_alarms", ["Alarm", "State", "Metric", "Since", "Reason"], rows, f"{len(rows)} alarm(s) in state {(state or 'ALARM').upper()}", ev)
 
     async def logs_insights(self, log_group: str, window: TimeRange, query: str | None = None, limit: int = 100) -> ToolResult:
-        if not re.fullmatch(r"[\w./#-]{1,512}", log_group): raise IntegrationError("Invalid log group name")
-        logs = self._c("logs")
+        arn = re.fullmatch(
+            r"arn:(?:aws|aws-[a-z0-9-]+):logs:(?P<region>[a-z0-9-]+):(?P<account>\d{12}):log-group:(?P<name>[^:]+?)(?::\*)?",
+            log_group,
+            re.I,
+        )
+        if arn:
+            log_identifier = log_group.removesuffix(":*")
+            group_name = arn.group("name")
+            logs = self._c("logs", arn.group("region"))
+            log_group_args = {"logGroupIdentifiers": [log_identifier]}
+        elif log_group.startswith("arn:"):
+            raise IntegrationError("Invalid CloudWatch log group ARN")
+        elif re.fullmatch(r"[\w./#-]{1,512}", log_group):
+            group_name = log_group
+            logs = self._c("logs")
+            log_group_args = {"logGroupName": log_group}
+        else:
+            raise IntegrationError("Invalid log group name or ARN")
         q = query or f"fields @timestamp, @message | filter @message like /(?i)(error|exception|timeout|fatal|5\\d\\d)/ | sort @timestamp desc | limit {min(limit, 1000)}"
-        sid = (await self._run(logs.start_query, logGroupName=log_group, startTime=int(window.start.timestamp()), endTime=int(window.end.timestamp()), queryString=q, limit=min(limit, 1000)))["queryId"]
+        sid = (await self._run(logs.start_query, **log_group_args, startTime=int(window.start.timestamp()), endTime=int(window.end.timestamp()), queryString=q, limit=min(limit, 1000)))["queryId"]
         t0, res = time.monotonic(), {}
         while time.monotonic() - t0 < 30:
             res = await self._run(logs.get_query_results, queryId=sid)
@@ -256,5 +274,5 @@ class AWS(Integration):
             try: ts = datetime.fromisoformat(f["@timestamp"].replace(" ", "T").replace("Z", "") + "+00:00") if "@timestamp" in f else None
             except ValueError: ts = None
             rows.append({"Time": fmt_ts(ts, self.s.tz), "Message": mask(msg)[:300]})
-            ev.append(Evidence("aws", "log", mask(msg)[:500], ts, log_group.rsplit("/", 1)[-1], "error", extract_ids(msg)))
+            ev.append(Evidence("aws", "log", mask(msg)[:500], ts, group_name.rsplit("/", 1)[-1], "error", extract_ids(msg)))
         return ToolResult("aws.logs_insights", ["Time", "Message"], rows, f"{len(rows)} log line(s) from {log_group}", ev)

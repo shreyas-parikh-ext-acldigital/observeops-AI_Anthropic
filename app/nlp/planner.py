@@ -17,6 +17,7 @@ _FOLLOWQ = re.compile(r"\b(why|how come|explain|summar\w+|what does (that|this)|
 _HINTS = {"aws": r"\b(aws|lambda|api[\s-]?gateway|apigw|dynamodb|s3|sqs|sns|ec2|ecs|eks|rds|cloudwatch|arn:aws)\b", "azure": r"\b(azure|app service|function app|cosmos|aks|service bus|log analytics|microsoft\.)\b",
           "kubernetes": r"\b(pod|k8s|kubernetes|kube|namespace|crashloop|oomkilled|deployment|eks|aks)\b", "twilio": r"\b(twilio|sms|whatsapp|otp|text message)\b", "grafana": r"\bgrafana\b"}
 _SVC_RX = re.compile(r"(?:service|svc|app)[:=\s]+([a-z][\w.-]{2,40})|\b([a-z][\w]*-(?:service|svc|api|lambda|worker|gateway))\b", re.I)
+_AWS_LOG_GROUP_ARN = re.compile(r"\barn:(?:aws|aws-[a-z0-9-]+):logs:[a-z0-9-]+:\d{12}:log-group:[^\s,;]+", re.I)
 
 
 def hint_integrations(text: str) -> set[str]:
@@ -30,6 +31,17 @@ def extract_services(text: str, known: list[str]) -> list[str]:
         v = (m.group(1) or m.group(2)).lower().strip(".-")
         if v not in ("is", "the", "was", "and") and v not in out: out.append(v)
     return out[:4]
+
+
+def extract_aws_log_group(text: str) -> str | None:
+    arn = _AWS_LOG_GROUP_ARN.search(text)
+    if arn:
+        return arn.group(0).rstrip(".,;)]}")
+    named = re.search(r"\blog[\s_-]*group(?:\s+name)?\s*(?:is|named|for|=|:)\s*([/\w.#-]{1,512})", text, re.I)
+    if named:
+        return named.group(1).rstrip(".,;)]}")
+    path = re.search(r"(?<![\w])(/aws/[\w./#-]{1,500})", text, re.I)
+    return path.group(1).rstrip(".,;)]}") if path else None
 
 
 def is_followup_question(q: str) -> bool:
@@ -133,6 +145,16 @@ class Planner:
         elif p.mode == "fast": p.stages = ["Query integration directly", "Render table"]
         return p
 
+    def _datadog_logs_step(self, query: str, window: TimeRange) -> Step:
+        log_query = "status:error"
+        status = re.search(r"\bstatus\s*[:=]\s*(error|warn(?:ing)?|info|critical|emergency|alert|debug|trace)\b", query, re.I)
+        if status:
+            log_query = f"status:{status.group(1).lower()}"
+        services = extract_services(query, self.s.services())
+        if services and not re.search(r"\bservice\s*[:=]", log_query, re.I):
+            log_query += f" service:{services[0]}"
+        return Step("datadog.logs_search", {"window": window, "query": log_query})
+
     # ------------------------------------------------------------------ fast path (no LLM, no RAG)
     def _fast(self, p: Plan, avail: set[str], now) -> tuple[list[Step], str | None]:
         e, q, low = p.entities, p.query, p.query.lower()
@@ -142,7 +164,11 @@ class Planner:
         status = "recovered" if "recovered" in e.statuses else ("triggered" if {"triggered"} & set(e.statuses) else None)
         for integ in e.integrations:
             if integ == "datadog":
-                if re.search(r"\bmonitors?\b", low) and not re.search(r"\balerts?\b", low):
+                if "logs" in e.topics:
+                    steps.append(self._datadog_logs_step(q, w))
+                elif re.search(r"\b(traces?|spans?)\b", low):
+                    steps.append(Step("datadog.traces_search", {"window": w, "query": "status:error"}))
+                elif re.search(r"\bmonitors?\b", low) and not re.search(r"\balerts?\b", low):
                     steps.append(Step("datadog.monitors", {k: v for k, v in {"state": "alert" if "triggered" in e.statuses else None, "priority": prio}.items() if v}))
                 else:
                     steps.append(Step("datadog.alerts", {"window": w, **({"priority": prio} if prio else {}), **({"status": status} if status else {})}))
@@ -165,7 +191,12 @@ class Planner:
                 if "event" in low: steps.append(Step("kubernetes.events", {"window": w}))
                 else: steps.append(Step("kubernetes.pods", {"unhealthy_only": bool(re.search(r"crash|unhealthy|failing|not running|restart|oom|pending|error", low))}))
             elif integ == "aws":
-                if "cost" in e.topics: steps.append(Step("aws.cost_by_service", {"window": p.window or default_window(24 * 7, now)}))
+                if "logs" in e.topics:
+                    log_group = extract_aws_log_group(q)
+                    if not log_group:
+                        return [], "For AWS CloudWatch Logs, include a log group name or ARN."
+                    steps.append(Step("aws.logs_insights", {"log_group": log_group, "window": w}))
+                elif "cost" in e.topics: steps.append(Step("aws.cost_by_service", {"window": p.window or default_window(24 * 7, now)}))
                 elif "alarm" in e.topics or "alert" in low: steps.append(Step("aws.cw_alarms", {"window": p.window, "state": "ALARM"} if not p.window else {"window": p.window}))
                 elif "apigateway" in e.topics and "5xx" in e.topics: steps.append(Step("aws.cw_metric", {"window": w, "namespace": "AWS/ApiGateway", "metric": "5XXError"}))
                 elif "lambda" in e.topics and re.search(r"error|fail", low): steps.append(Step("aws.cw_metric", {"window": w, "namespace": "AWS/Lambda", "metric": "Errors"}))
@@ -197,6 +228,15 @@ class Planner:
         steps: list[Step] = []
         if e.tickets:
             steps += [Step("jira.get_issue", {"key": k}) for k in e.tickets[:2]]
+            w = w or default_window(6, now); p.window = w
+            for i in e.integrations:
+                if i == "aws" and "logs" in e.topics:
+                    log_group = extract_aws_log_group(p.query)
+                    if log_group: steps.append(Step("aws.logs_insights", {"log_group": log_group, "window": w}))
+                    else: p.notes.append("AWS CloudWatch Logs was requested but no log group name or ARN was supplied.")
+                elif i == "aws": steps.append(Step("aws.cw_alarms", {"window": w}))
+                elif i == "datadog" and "logs" in e.topics: steps.append(self._datadog_logs_step(p.query, w))
+                elif i == "datadog": steps.append(Step("datadog.alerts", {"window": w}))
         elif "cost" in e.topics and (cloud := ("azure" if "azure" in e.integrations else "aws")) in avail:
             p.use_rag = False
             p.window = w = w or parse_time("yesterday", now, self.s.tz)
@@ -205,16 +245,30 @@ class Planner:
             w = w or default_window(6, now); p.window = w
             pool = e.integrations or [i for i in ("datadog", "grafana", "aws", "azure", "kubernetes") if i in avail]
             for i in pool:
-                if i == "datadog": steps.append(Step("datadog.alerts", {"window": w}))
+                if i == "datadog":
+                    if "logs" in e.topics:
+                        steps.append(self._datadog_logs_step(p.query, w))
+                    elif re.search(r"\b(traces?|spans?)\b", low):
+                        steps.append(Step("datadog.traces_search", {"window": w, "query": "status:error"}))
+                    else: steps.append(Step("datadog.alerts", {"window": w}))
                 if i == "grafana": steps.append(Step("grafana.alerts", {}))
-                if i == "aws": steps.append(Step("aws.cw_alarms", {"window": w}))
+                if i == "aws":
+                    if "logs" in e.topics:
+                        log_group = extract_aws_log_group(p.query)
+                        if log_group: steps.append(Step("aws.logs_insights", {"log_group": log_group, "window": w}))
+                        else: p.notes.append("AWS CloudWatch Logs was requested but no log group name or ARN was supplied.")
+                    else: steps.append(Step("aws.cw_alarms", {"window": w}))
                 if i == "azure": steps += [Step("azure.alerts", {"window": w}), Step("azure.activity_log", {"window": w})]
                 if i == "kubernetes": steps += [Step("kubernetes.events", {"window": w}), Step("kubernetes.pods", {"unhealthy_only": True})]
                 if i == "twilio": steps.append(Step("twilio.failed_messages", {"window": w}))
                 if i == "jira": steps.append(Step("jira.search", {"window": w, "text": topic_text(p.query)}))
         p.steps = steps
         if not steps:
-            p.mode, p.clarification = "clarify", "Give me a ticket key (e.g. NOCOPS-123), a system to look at, or a time range so I can gather evidence."
+            p.mode, p.clarification = "clarify", (
+                "For AWS CloudWatch Logs, include a log group name or ARN."
+                if "aws" in e.integrations and "logs" in e.topics
+                else "Give me a ticket key (e.g. NOCOPS-123), a system to look at, or a time range so I can gather evidence."
+            )
         return p
 
     def _correlate(self, p: Plan, avail, now) -> Plan:

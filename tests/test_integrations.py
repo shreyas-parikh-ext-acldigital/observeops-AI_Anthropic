@@ -35,6 +35,32 @@ async def test_datadog_alerts_priority_recovery_links(tmp_path):
     assert "DD-API-KEY" in t.seen[0].headers
 
 
+async def test_aws_logs_insights_accepts_arn_and_uses_its_region(tmp_path):
+    class FakeLogs:
+        def __init__(self):
+            self.query = None
+
+        def start_query(self, **kwargs):
+            self.query = kwargs
+            return {"queryId": "query-1"}
+
+        def get_query_results(self, **kwargs):
+            return {"status": "Complete", "results": []}
+
+    arn = "arn:aws:logs:us-east-1:637770618753:log-group:/aws/eks/Datacontrol-Stag:*"
+    logs = FakeLogs()
+    aws = AWS(mk_settings(tmp_path, AWS_REGION="us-west-2"))
+    clients = []
+    aws._c = lambda service, region_name=None: clients.append((service, region_name)) or logs
+
+    result = await aws.call("logs_insights", {"log_group": arn, "window": window()})
+
+    assert clients == [("logs", "us-east-1")]
+    assert logs.query["logGroupIdentifiers"] == [arn.removesuffix(":*")]
+    assert "logGroupName" not in logs.query
+    assert result.rows == []
+
+
 async def test_datadog_logs_search_extracts_ids_via_allowlisted_post(tmp_path):
     w = window()
     body = {"data": [{"attributes": {"timestamp": w.start.isoformat(), "message": "boom", "status": "error", "service": "api", "attributes": {"dd": {"trace_id": "123abc"}, "request_id": "r-1"}}}]}

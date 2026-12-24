@@ -29,6 +29,10 @@ class ChatRequest(BaseModel):
     deep: bool = False          # allow the LLM to request up to 3 extra read-only tool calls during investigations
 
 
+class CompatibleChatRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+
+
 class IngestRequest(BaseModel):
     kind: str = Field(pattern="^(incident|rca|runbook)$")
     title: str = Field(min_length=3, max_length=200)
@@ -246,6 +250,28 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     async def chat(body: ChatRequest, request: Request, p: Principal = Depends(current_principal)):
         r = await request.app.state.agent.handle(body.query, p, body.session_id, body.page, body.page_size, body.deep)
         return {**r.dict(), "session_id": body.session_id}
+
+    @app.post("/api/v1/chat")
+    async def compatible_chat(body: CompatibleChatRequest, request: Request, p: Principal = Depends(current_principal)):
+        r = await request.app.state.agent.handle(body.query, p)
+        return {
+            "answer": r.answer,
+            "mode": r.mode,
+            "intent": r.intent,
+            "investigation_id": r.investigation_id,
+            "evidence_count": r.evidence_count,
+            "sources": [
+                {"name": source["tool"], "url": None, "details": source}
+                for source in r.sources
+            ],
+            "provider": r.llm.get("provider"),
+            "model": r.model,
+            "tools_used": [step["tool"] for step in r.steps],
+        }
+
+    @app.get("/api/v1/integrations")
+    async def compatible_integrations(request: Request, p: Principal = Depends(current_principal)):
+        return {"integrations": request.app.state.registry.capabilities(p)}
 
     @app.post("/investigate", status_code=202)
     async def investigate(body: ChatRequest, request: Request, p: Principal = Depends(current_principal)):

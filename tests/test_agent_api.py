@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.agent import Agent, validate_analysis
 from app.integrations.registry import Registry
 from app.main import create_app
-from app.models import Evidence, ToolResult
+from app.models import Evidence, Step, ToolResult
 from app.rag.hybrid import HybridRAG
 from app.rag.store import DocStore
 from app.security import AuditLog, Principal
@@ -43,6 +43,24 @@ async def test_fast_path_bypasses_llm_and_rag_and_renders_table(tmp_path):
     assert "| Alert | Priority | Triggered | Recovered | Duration | Status | Link |" in r.answer and "Full alert name 2" in r.answer and "[open](https://app.datadoghq.com/monitors/1)" in r.answer
     assert "fast path" in r.answer and r.timings["total_ms"] >= 0 and "{" not in r.answer.split("\n")[0]
     assert dd.calls[0][1]["priority"] == "P1" and dd.calls[0][1]["window"].label == "yesterday"
+
+
+async def test_evidence_records_query_and_cached_collection_provenance(tmp_path):
+    evidence = Evidence("datadog", "alert", "orders 5xx alarm", NOW, "orders", "critical")
+    dd = Fake("datadog", {"alerts": ToolResult("datadog.alerts", evidence=[evidence])})
+    a = make(tmp_path, [dd])
+    step = Step("datadog.alerts", {"window": {"hours": 1}})
+
+    first = await a.registry.execute(step, ADMIN, a.cache, a.audit)
+    second = await a.registry.execute(step, ADMIN, a.cache, a.audit)
+
+    assert first.collection_status == "success"
+    assert first.evidence[0].to_schema()["query_parameters"] == {"window": {"hours": 1}}
+    assert first.evidence[0].to_schema()["collection_status"] == "success"
+    assert second.cached and second.collection_status == "cached"
+    assert second.evidence[0].collection_status == "cached"
+    assert first.evidence[0].collection_status == "success"
+    assert dd.calls and len(dd.calls) == 1
 
 
 async def test_fast_path_pagination_and_cache(tmp_path):

@@ -119,7 +119,9 @@ class Agent:
         return results
 
     @staticmethod
-    def _sources(results): return [{"tool": r.tool, "rows": len(r.rows), "ms": r.elapsed_ms, "cached": r.cached, "error": r.error} for r in results]
+    def _sources(results): return [{"tool": r.tool, "rows": len(r.rows), "ms": r.elapsed_ms, "cached": r.cached,
+                                    "error": r.error, "collection_status": r.collection_status, "query_parameters": r.query_parameters}
+                                   for r in results]
 
     def _spawn(self, coro):
         t = asyncio.create_task(self._safe(coro)); self._bg.add(t); t.add_done_callback(self._bg.discard)

@@ -64,6 +64,27 @@ def test_chat_returns_routing_quality_and_plan_metadata_and_metrics(tmp_path):
         r = c.get("/routing", headers=H("alice")).json(); assert r["policy"]["llm_mode"] == "hybrid" and r["policy"]["cloud_data_policy"] == "redacted" and "rag" in r and "stub:stub-model" in r["usable"]
 
 
+def test_versioned_chat_and_connector_capabilities_contract(tmp_path):
+    with client(tmp_path) as c:
+        response = c.post("/api/v1/chat", json={"query": "show datadog alerts today"}, headers=H("alice"))
+        assert response.status_code == 200
+        answer = response.json()
+        assert answer["answer"] and answer["mode"] == "fast" and answer["intent"] == "LIST"
+        assert answer["investigation_id"] and answer["evidence_count"] >= 0
+        assert answer["provider"] is None and answer["model"] is None
+        assert all({"name", "url", "details"} == set(source) for source in answer["sources"])
+        assert "datadog.alerts" in answer["tools_used"]
+
+        response = c.get("/api/v1/integrations", headers=H("alice"))
+        assert response.status_code == 200
+        integrations = response.json()["integrations"]
+        assert {item["name"] for item in integrations} == {"datadog", "aws", "jira"}
+        assert all({"name", "configured", "authentication", "operations"} == set(item) for item in integrations)
+        datadog = next(item for item in integrations if item["name"] == "datadog")
+        assert any(operation["name"] == "alerts" and operation["read_only"] for operation in datadog["operations"])
+        assert c.get("/api/v1/integrations").status_code == 401
+
+
 def test_rag_endpoints_enforce_document_permissions_and_admin_only_writes(tmp_path):
     with client(tmp_path) as c:
         body = {"kind": "rca", "title": "Payments timeout RCA", "body": "payments timeout caused by pool exhaustion", "acl": ["jira"], "scopes": ["project:NOCOPS"], "service": "payments"}

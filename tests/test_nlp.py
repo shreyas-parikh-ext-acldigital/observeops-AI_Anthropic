@@ -36,6 +36,13 @@ def test_entities():
     assert {"apigateway", "5xx", "lambda"} <= set(e.topics) and "jira" in e.integrations
 
 
+def test_aws_log_group_arn_is_not_mistaken_for_a_jira_key():
+    query = "check AWS logs for arn:aws:logs:us-east-1:637770618753:log-group:/aws/eks/Datacontrol-Stag"
+    e = extract_entities(query)
+    assert e.tickets == []
+    assert e.integrations == ["aws"]
+
+
 @pytest.mark.parametrize("q,intent", [
     ("Show yesterday's Datadog P1 alerts", "LIST"), ("Investigate NOCOPS-11231", "INVESTIGATE"), ("Why did AWS costs spike yesterday?", "INVESTIGATE"),
     ("Find similar OTA contractor mapping failures", "SIMILAR"), ("Correlate API Gateway 5xx errors with Lambda and Datadog", "CORRELATE"),
@@ -56,6 +63,27 @@ def test_planner_routes_the_six_examples():
     p = plan("Correlate API Gateway 5xx errors with Lambda and Datadog")
     assert p.mode == "correlate" and {s.tool for s in p.steps} >= {"aws.cw_metric", "datadog.alerts", "datadog.logs_search"}
     p = plan("Check Twilio delivery failures in the last 6 hours"); assert p.mode == "fast" and p.steps[0].tool == "twilio.failed_messages"
+
+
+def test_planner_routes_cloudwatch_and_datadog_log_queries_to_log_tools():
+    arn = "arn:aws:logs:us-east-1:637770618753:log-group:/aws/eks/Datacontrol-Stag"
+    aws = plan(f"check AWS logs for {arn}")
+    assert aws.mode == "fast"
+    assert [(step.tool, step.args["log_group"]) for step in aws.steps] == [("aws.logs_insights", arn)]
+
+    combined = plan(f"Investigate NOCOPS-11231 with AWS logs for {arn}")
+    assert [(step.tool, step.args.get("key") or step.args.get("log_group")) for step in combined.steps] == [
+        ("jira.get_issue", "NOCOPS-11231"),
+        ("aws.logs_insights", arn),
+    ]
+
+    datadog = plan("check Datadog logs for service:payments in the last 6 hours")
+    assert datadog.mode == "fast"
+    assert len(datadog.steps) == 1
+    assert datadog.steps[0].tool == "datadog.logs_search"
+    assert datadog.steps[0].args["query"] == "status:error service:payments"
+    assert datadog.steps[0].args["window"].label == "last 6 hours"
+    assert plan("check AWS logs").clarification == "For AWS CloudWatch Logs, include a log group name or ARN."
 
 
 def test_unavailable_integration_is_reported_not_guessed():
