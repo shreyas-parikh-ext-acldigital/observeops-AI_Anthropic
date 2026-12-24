@@ -42,3 +42,6 @@ data/investigations/
 
 # Logs
 *.log
+.env
+.env.*
+!.env.example
